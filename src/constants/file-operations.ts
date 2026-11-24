@@ -1,6 +1,4 @@
-import type { FileOperationNotificationTexts, FileOperationType } from "../types/file-operations";
-
-export const FILE_OPERATION_NOTIFICATION_TEXTS: FileOperationNotificationTexts = {
+export const FILE_OPERATION_NOTIFICATION_TEXTS = Object.freeze({
     channelName: "Operaciones de archivos",
     pending: "Operación pendiente",
     running: "Operación en curso",
@@ -66,20 +64,36 @@ export const FILE_OPERATION_NOTIFICATION_TEXTS: FileOperationNotificationTexts =
     cancelled: "Operación cancelada",
     interrupted: "Operación interrumpida",
     cancelAction: "Cancelar"
-};
+} as const);
 
-export const FILE_OPERATION_COMPLETED_MESSAGES: Record<FileOperationType, string> = {
-    UPLOAD: FILE_OPERATION_NOTIFICATION_TEXTS.uploadCompleted,
-    DOWNLOAD: FILE_OPERATION_NOTIFICATION_TEXTS.downloadCompleted,
-    REMOTE_MKDIR: FILE_OPERATION_NOTIFICATION_TEXTS.remoteMkdirCompleted,
-    REMOTE_RENAME: FILE_OPERATION_NOTIFICATION_TEXTS.remoteRenameCompleted,
-    REMOTE_MOVE: FILE_OPERATION_NOTIFICATION_TEXTS.remoteMoveCompleted,
-    REMOTE_COPY: FILE_OPERATION_NOTIFICATION_TEXTS.remoteCopyCompleted,
-    REMOTE_DELETE: FILE_OPERATION_NOTIFICATION_TEXTS.remoteDeleteCompleted,
-    LOCAL_MKDIR: FILE_OPERATION_NOTIFICATION_TEXTS.localMkdirCompleted,
-    LOCAL_RENAME: FILE_OPERATION_NOTIFICATION_TEXTS.localRenameCompleted,
-    LOCAL_COPY: FILE_OPERATION_NOTIFICATION_TEXTS.localCopyCompleted,
-    LOCAL_MOVE: FILE_OPERATION_NOTIFICATION_TEXTS.localMoveCompleted,
-    LOCAL_DELETE: FILE_OPERATION_NOTIFICATION_TEXTS.localDeleteCompleted,
-    LOCAL_EXTRACT: FILE_OPERATION_NOTIFICATION_TEXTS.localExtractCompleted
-};
+const {
+    uploadCompleted: UPLOAD,
+    downloadCompleted: DOWNLOAD,
+    remoteMkdirCompleted: REMOTE_MKDIR,
+    remoteRenameCompleted: REMOTE_RENAME,
+    remoteMoveCompleted: REMOTE_MOVE,
+    remoteCopyCompleted: REMOTE_COPY,
+    remoteDeleteCompleted: REMOTE_DELETE,
+    localMkdirCompleted: LOCAL_MKDIR,
+    localRenameCompleted: LOCAL_RENAME,
+    localCopyCompleted: LOCAL_COPY,
+    localMoveCompleted: LOCAL_MOVE,
+    localDeleteCompleted: LOCAL_DELETE,
+    localExtractCompleted: LOCAL_EXTRACT
+} = FILE_OPERATION_NOTIFICATION_TEXTS;
+
+export const FILE_OPERATION_COMPLETED_MESSAGES = Object.freeze({
+    UPLOAD,
+    DOWNLOAD,
+    REMOTE_MKDIR,
+    REMOTE_RENAME,
+    REMOTE_MOVE,
+    REMOTE_COPY,
+    REMOTE_DELETE,
+    LOCAL_MKDIR,
+    LOCAL_RENAME,
+    LOCAL_COPY,
+    LOCAL_MOVE,
+    LOCAL_DELETE,
+    LOCAL_EXTRACT
+} as const);

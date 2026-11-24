@@ -104,6 +104,7 @@ export default class AuthUtils {
     private async authenticate(
         request: () => Promise<ApiResponse<LoginResponse>>
     ): Promise<ApiResponse<LoginResponse>> {
+        const { accessToken: storageKeysAccessToken, refreshToken: storageKeysRefreshToken } = STORAGE_KEYS;
         const generation = AuthUtils.SESSION_GENERATION;
         const result = await request();
         if (generation !== AuthUtils.SESSION_GENERATION) {
@@ -114,8 +115,8 @@ export default class AuthUtils {
         if (success) {
             const { user, refreshToken, accessToken } = result.data;
             await Promise.all([
-                this.storage.set<string>({ key: STORAGE_KEYS.accessToken, payload: accessToken }),
-                this.storage.set<RefreshTokenRequest>({ key: STORAGE_KEYS.refreshToken, payload: { refreshToken } })
+                this.storage.set<string>({ key: storageKeysAccessToken, payload: accessToken }),
+                this.storage.set<RefreshTokenRequest>({ key: storageKeysRefreshToken, payload: { refreshToken } })
             ]);
             if (AuthUtils.AUTH_INTERCEPTOR_ID !== null) {
                 axios.interceptors.request.eject(AuthUtils.AUTH_INTERCEPTOR_ID);
@@ -145,9 +146,10 @@ export default class AuthUtils {
     }
 
     private async clearStoredTokens(): Promise<void> {
+        const { accessToken, refreshToken } = STORAGE_KEYS;
         await Promise.all([
-            this.storage.delete(STORAGE_KEYS.accessToken),
-            this.storage.delete(STORAGE_KEYS.refreshToken)
+            this.storage.delete(accessToken),
+            this.storage.delete(refreshToken)
         ]);
     }
 

@@ -45,6 +45,7 @@ const DEFAULT_THUMBNAIL: ThumbnailState = { isLoading: false, source: null };
 const LOADING_THUMBNAIL: ThumbnailState = { isLoading: true, source: null };
 
 function ContentCard(props: ContentCardProps) {
+    const { selected: contentCardSelected, listText, text } = CONTENT_CARD;
     const { content, doubleTapAction, longPressAction, oneTapAction, selected, storage, viewMode } = props;
     const { theme } = useTheme();
     const tap = useTapGesture({
@@ -69,11 +70,11 @@ function ContentCard(props: ContentCardProps) {
 
     return (
         <GestureDetector gesture={gestures}>
-            <View style={[getContentCardStyle(viewMode), selected && CONTENT_CARD.selected]}>
+            <View style={[getContentCardStyle(viewMode), selected && contentCardSelected]}>
                 <ContentThumbnail content={content} storage={storage} viewMode={viewMode} />
                 <Text
                     numberOfLines={viewMode === "LIST" ? 2 : 3}
-                    style={[viewMode === "LIST" ? CONTENT_CARD.listText : CONTENT_CARD.text, { color: theme.text }]}
+                    style={[viewMode === "LIST" ? listText : text, { color: theme.text }]}
                 >
                     {content.name}
                 </Text>
@@ -223,6 +224,9 @@ function getThumbnailMode(
 }
 
 export default function List<T extends FileContent>(props: ListProps<T>) {
+    const {
+        toolbar, selectAll: fileListSelectAll, selectAllText, selectAllIcon, viewActions, viewButton, activeViewButton, content
+    } = FILE_LIST;
     const { dirContent, doubleTapAction, longPressAction, oneTapAction, selectAll, storage } = props;
     const { theme } = useTheme();
     const { modifyFtpFile, modifyLocalFile, activeStorageRoot, lastLocalDir, setViewMode, viewMode } = useAppContext();
@@ -234,20 +238,20 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
 
     return (
         <>
-            <View style={FILE_LIST.toolbar}>
+            <View style={toolbar}>
                 {showSelectAll && (
-                    <Pressable style={FILE_LIST.selectAll} onPress={() => selectAll(!allSelected)}>
-                        <Text style={[FILE_LIST.selectAllText, { color: theme.text }]}>Seleccionar todo</Text>
+                    <Pressable style={fileListSelectAll} onPress={() => selectAll(!allSelected)}>
+                        <Text style={[selectAllText, { color: theme.text }]}>Seleccionar todo</Text>
                         {allSelected ? (
                             <Ionicons
-                                style={FILE_LIST.selectAllIcon}
+                                style={selectAllIcon}
                                 name="checkbox-outline"
                                 color={theme.text}
                                 size={20}
                             />
                         ) : (
                             <Ionicons
-                                style={FILE_LIST.selectAllIcon}
+                                style={selectAllIcon}
                                 name="square-outline"
                                 color={theme.text}
                                 size={20}
@@ -255,21 +259,21 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
                         )}
                     </Pressable>
                 )}
-                <View style={FILE_LIST.viewActions}>
+                <View style={viewActions}>
                     <Pressable
-                        style={[FILE_LIST.viewButton, viewMode === "LIST" && FILE_LIST.activeViewButton]}
+                        style={[viewButton, viewMode === "LIST" && activeViewButton]}
                         onPress={() => setViewMode("LIST")}
                     >
                         <Ionicons name="list-outline" color={theme.text} size={26} />
                     </Pressable>
                     <Pressable
-                        style={[FILE_LIST.viewButton, viewMode === "SMALL_ICONS" && FILE_LIST.activeViewButton]}
+                        style={[viewButton, viewMode === "SMALL_ICONS" && activeViewButton]}
                         onPress={() => setViewMode("SMALL_ICONS")}
                     >
                         <Ionicons name="apps-outline" color={theme.text} size={20} />
                     </Pressable>
                     <Pressable
-                        style={[FILE_LIST.viewButton, viewMode === "LARGE_ICONS" && FILE_LIST.activeViewButton]}
+                        style={[viewButton, viewMode === "LARGE_ICONS" && activeViewButton]}
                         onPress={() => setViewMode("LARGE_ICONS")}
                     >
                         <Ionicons name="grid-outline" color={theme.text} size={20} />
@@ -278,7 +282,7 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
             </View>
             <FlatList
                 key={viewMode}
-                style={FILE_LIST.content}
+                style={content}
                 data={[...dirContent].sort(({ name: aName }, { name: bName }) =>
                     aName.localeCompare(bName, undefined, { numeric: true })
                 )}
@@ -320,19 +324,21 @@ function getColumnCount(viewMode: ListViewMode): number {
 }
 
 function getContentCardStyle(viewMode: ListViewMode) {
+    const { list, small, large } = CONTENT_CARD;
     if (viewMode === "LIST") {
-        return CONTENT_CARD.list;
+        return list;
     }
 
-    return viewMode === "SMALL_ICONS" ? CONTENT_CARD.small : CONTENT_CARD.large;
+    return viewMode === "SMALL_ICONS" ? small : large;
 }
 
 function getThumbnailStyles(viewMode: ListViewMode) {
+    const { iconList, thumbnailList, iconSmall, thumbnailSmall, iconLarge, thumbnailLarge } = CONTENT_CARD;
     if (viewMode === "LIST") {
-        return { icon: CONTENT_CARD.iconList, thumbnail: CONTENT_CARD.thumbnailList };
+        return { icon: iconList, thumbnail: thumbnailList };
     }
 
     return viewMode === "SMALL_ICONS"
-        ? { icon: CONTENT_CARD.iconSmall, thumbnail: CONTENT_CARD.thumbnailSmall }
-        : { icon: CONTENT_CARD.iconLarge, thumbnail: CONTENT_CARD.thumbnailLarge };
+        ? { icon: iconSmall, thumbnail: thumbnailSmall }
+        : { icon: iconLarge, thumbnail: thumbnailLarge };
 }

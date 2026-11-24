@@ -18,16 +18,18 @@ import { useTheme } from "./theme-provider";
 import { FILE_OPERATION_COMPLETED_MESSAGES } from "../constants/file-operations";
 
 function MenuItem(props: MenuItemProps) {
+    const { item, itemText } = OVERFLOW_MENU;
     const { onPress, title } = props;
     const { theme } = useTheme();
     return (
-        <Pressable style={OVERFLOW_MENU.item} onPress={onPress}>
-            <Text style={[OVERFLOW_MENU.itemText, { color: theme.text }]}>{title}</Text>
+        <Pressable style={item} onPress={onPress}>
+            <Text style={[itemText, { color: theme.text }]}>{title}</Text>
         </Pressable>
     );
 }
 
 export const RenameMenu = (props: RenameMenuProps) => {
+    const { input, validationError } = OVERFLOW_MENU;
     const { onFinish, setVisible, storage } = props;
     const { theme } = useTheme();
     const {
@@ -161,7 +163,7 @@ export const RenameMenu = (props: RenameMenuProps) => {
                     autoFocus
                     editable={!isSubmitting}
                     returnKeyType="done"
-                    style={[OVERFLOW_MENU.input, { borderBottomColor: theme.border, color: theme.text }]}
+                    style={[input, { borderBottomColor: theme.border, color: theme.text }]}
                     value={name}
                     onSubmitEditing={() => void rename()}
                     onChangeText={(value) => {
@@ -170,7 +172,7 @@ export const RenameMenu = (props: RenameMenuProps) => {
                     }}
                 />
                 {validationErrors.newName?.map((message) => (
-                    <Text key={message} style={[OVERFLOW_MENU.validationError, { color: theme.danger }]}>
+                    <Text key={message} style={[validationError, { color: theme.danger }]}>
                         {message}
                     </Text>
                 ))}
@@ -201,6 +203,7 @@ function getMenuVisibility(
 }
 
 export default function OverflowMenu(props: OverflowMenuProps) {
+    const { backdrop, container } = OVERFLOW_MENU;
     const { storage } = props;
     const [visible, setVisible] = useState<boolean>(false);
     const [makeDirDialogs, setMakeDirDialogs] = useState<number[]>([]);
@@ -330,9 +333,9 @@ export default function OverflowMenu(props: OverflowMenuProps) {
         <>
             <Ionicons name="ellipsis-vertical-outline" color={theme.text} size={25} onPress={() => setVisible(true)} />
             <Modal animationType="fade" transparent visible={visible} onRequestClose={() => setVisible(false)}>
-                <Pressable style={OVERFLOW_MENU.backdrop} onPress={() => setVisible(false)}>
+                <Pressable style={backdrop} onPress={() => setVisible(false)}>
                     <View
-                        style={[OVERFLOW_MENU.container, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                        style={[container, { backgroundColor: theme.surface, borderColor: theme.border }]}
                         onStartShouldSetResponder={() => true}
                     >
                         {menuItems
