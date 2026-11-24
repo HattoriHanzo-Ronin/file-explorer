@@ -29,7 +29,7 @@ The Android application is the client of that system. Deployment, exposure to th
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Local storage         | Browse internal and removable storage; create folders; rename, copy, move and delete entries; open compatible files; extract supported archives |
 | Network workspace     | Authenticate and browse remote directories through the API; create folders; rename, copy, move and delete entries; upload and download files    |
-| Background operations | Native Android operations report progress and completion through notifications and in-app messages                                              |
+| Background operations | Native Android operations show an indeterminate activity bar and report their outcome through notifications and in-app messages                  |
 | Android sharing       | Share local files with other apps and receive files for upload to the remote workspace                                                           |
 | File views            | List, compact-icon and large-icon modes, with the selected mode persisted between launches                                                      |
 | Thumbnails            | Background generation and bounded caching of local image and video thumbnails, plus remote thumbnail availability checks                        |
@@ -58,7 +58,7 @@ The Android application is the client of that system. Deployment, exposure to th
   <tr>
     <td><img src="screenshots/drawer-network-dark.jpg" alt="Navigation drawer with Device and Network sections" width="260" /></td>
     <td><img src="screenshots/remote-login-dark.jpg" alt="Login screen for the remote workspace" width="260" /></td>
-    <td><img src="screenshots/download-progress.jpg" alt="Android notification showing download progress" width="260" /></td>
+    <td><img src="screenshots/download-progress.jpg" alt="Android download notification with an indeterminate activity bar" width="260" /></td>
   </tr>
 </table>
 
@@ -78,7 +78,7 @@ flowchart TD
 
     Root --> LocalOps[Local file operations]
     Remote --> RemoteOps[Upload, download, copy, move or delete]
-    LocalOps --> Progress[Native progress notification]
+    LocalOps --> Progress[Native operation notification]
     RemoteOps --> Progress
 ```
 
@@ -240,7 +240,7 @@ file-explorer/
 - **API-mediated SFTP access:** the Android client talks to the REST API; it does not connect directly to the SFTP server.
 - **Dependency injection:** file managers receive filesystem, native-operation, storage and permission contracts composed by `OperationProvider`.
 - **Secure cross-component session state:** Axios keeps the active authorization interceptor in memory, while Keychain-backed storage makes tokens available to native operations and session restoration.
-- **Native background work:** Android owns long-running file operations and reports their progress through persistent notifications.
+- **Native background work:** Android owns long-running file operations and shows an indeterminate activity bar in persistent notifications until they finish.
 - **All-or-nothing transfers:** interrupted or failed transfers restart from zero rather than resuming partial data.
 - **Local operation recovery:** coordinated paths, staged writes and persisted operation records support cleanup and recovery after failures or interruptions, including downloads written to local storage.
 - **Version-based refresh:** lightweight directory versions avoid unnecessary content reloads.
