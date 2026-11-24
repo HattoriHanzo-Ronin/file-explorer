@@ -114,9 +114,6 @@ class FileOperationService : Service() {
 
     private fun createNotification(record: FileOperationRecord): android.app.Notification {
         val active = record.status == FileOperationRecord.STATUS_RUNNING || record.status == FileOperationRecord.STATUS_PENDING
-        val indeterminate = isIndeterminate(record)
-        val progress = if (indeterminate) 0 else
-            (record.bytesTransferred * 100 / record.totalBytes).coerceIn(0, 100).toInt()
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -137,7 +134,7 @@ class FileOperationService : Service() {
             .setOnlyAlertOnce(true)
             .apply {
                 if (active) {
-                    setProgress(100, progress, indeterminate)
+                    setProgress(0, 0, true)
                     if (FileOperationRecord.isCancellable(record.operation)) {
                         addAction(0, record.notificationTexts.getString("cancelAction"), cancelIntent)
                     }
@@ -206,17 +203,8 @@ class FileOperationService : Service() {
             return text(record, "interrupted")
         }
 
-        if (isIndeterminate(record)) {
-            val key = if (record.status == FileOperationRecord.STATUS_PENDING) "pending" else "running"
-            return text(record, key)
-        }
-
-        val percent = (record.bytesTransferred * 100 / record.totalBytes).coerceIn(0, 100)
-        return "$percent%"
-    }
-
-    private fun isIndeterminate(record: FileOperationRecord): Boolean {
-        return record.totalBytes <= 0
+        val key = if (record.status == FileOperationRecord.STATUS_PENDING) "pending" else "running"
+        return text(record, key)
     }
 
     private fun text(record: FileOperationRecord, key: String): String = record.notificationTexts.getString(key)
