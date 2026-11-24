@@ -1,21 +1,9 @@
+import type { FILE_OPERATION_COMPLETED_MESSAGES, FILE_OPERATION_NOTIFICATION_TEXTS } from "../constants/file-operations";
 import type { FtpEntry, FtpEntryType } from "./ftp";
 import type { EntryType, LocalModifyElement } from "./files";
 import type { ApiError } from "./api-error";
 
-export type FileOperationType =
-    | "UPLOAD"
-    | "DOWNLOAD"
-    | "REMOTE_MKDIR"
-    | "REMOTE_RENAME"
-    | "REMOTE_MOVE"
-    | "REMOTE_COPY"
-    | "REMOTE_DELETE"
-    | "LOCAL_MKDIR"
-    | "LOCAL_RENAME"
-    | "LOCAL_COPY"
-    | "LOCAL_MOVE"
-    | "LOCAL_DELETE"
-    | "LOCAL_EXTRACT";
+export type FileOperationType = keyof typeof FILE_OPERATION_COMPLETED_MESSAGES;
 export type FileOperationStatus = "PENDING" | "RUNNING" | "COMPLETED" | "FAILED" | "CANCELLED" | "INTERRUPTED";
 
 /** Local or FTP entry selected for an operation */
@@ -24,73 +12,7 @@ export interface FileOperationSelection {
     type: EntryType | FtpEntryType;
 }
 
-export interface FileOperationNotificationTexts {
-    channelName: string;
-    pending: string;
-    running: string;
-    uploadActive: string;
-    uploadCompleted: string;
-    uploadFailed: string;
-    uploadCancelled: string;
-    uploadInterrupted: string;
-    downloadActive: string;
-    downloadCompleted: string;
-    downloadFailed: string;
-    downloadCancelled: string;
-    downloadInterrupted: string;
-    remoteMkdirActive: string;
-    remoteMkdirCompleted: string;
-    remoteMkdirFailed: string;
-    remoteMkdirInterrupted: string;
-    remoteRenameActive: string;
-    remoteRenameCompleted: string;
-    remoteRenameFailed: string;
-    remoteRenameInterrupted: string;
-    remoteCopyActive: string;
-    remoteCopyCompleted: string;
-    remoteCopyFailed: string;
-    remoteCopyInterrupted: string;
-    remoteMoveActive: string;
-    remoteMoveCompleted: string;
-    remoteMoveFailed: string;
-    remoteMoveInterrupted: string;
-    remoteDeleteActive: string;
-    remoteDeleteCompleted: string;
-    remoteDeleteFailed: string;
-    remoteDeleteInterrupted: string;
-    localMkdirActive: string;
-    localMkdirCompleted: string;
-    localMkdirFailed: string;
-    localMkdirInterrupted: string;
-    localRenameActive: string;
-    localRenameCompleted: string;
-    localRenameFailed: string;
-    localRenameInterrupted: string;
-    localCopyActive: string;
-    localCopyCompleted: string;
-    localCopyFailed: string;
-    localCopyCancelled: string;
-    localCopyInterrupted: string;
-    localMoveActive: string;
-    localMoveCompleted: string;
-    localMoveFailed: string;
-    localMoveCancelled: string;
-    localMoveInterrupted: string;
-    localDeleteActive: string;
-    localDeleteCompleted: string;
-    localDeleteFailed: string;
-    localDeleteInterrupted: string;
-    localExtractActive: string;
-    localExtractCompleted: string;
-    localExtractFailed: string;
-    localExtractCancelled: string;
-    localExtractInterrupted: string;
-    completed: string;
-    failed: string;
-    cancelled: string;
-    interrupted: string;
-    cancelAction: string;
-}
+export type FileOperationNotificationTexts = Record<keyof typeof FILE_OPERATION_NOTIFICATION_TEXTS, string>;
 
 /** Updated contents and version of a remote directory */
 export interface RemoteDirectoryOperationResult {

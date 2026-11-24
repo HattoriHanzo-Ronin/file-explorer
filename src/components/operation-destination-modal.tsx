@@ -25,15 +25,16 @@ const ACTION_LABELS: Record<DestinationOperationModalProps["action"], string> = 
 };
 
 function DestinationStoragePicker(props: DestinationStoragePickerProps) {
+    const { label, storage, storageText, roots: operationDestinationRoots, root: operationDestinationRoot, rootText } = OPERATION_DESTINATION;
     const { onSelectRoot, onToggleRoots, remoteDestination, root, roots, showRoots } = props;
     const { theme } = useTheme();
 
     return (
         <>
-            <Text style={[OPERATION_DESTINATION.label, { color: theme.textMuted }]}>Almacenamiento</Text>
+            <Text style={[label, { color: theme.textMuted }]}>Almacenamiento</Text>
             <Pressable
                 disabled={remoteDestination}
-                style={[OPERATION_DESTINATION.storage, { backgroundColor: theme.surfaceMuted }]}
+                style={[storage, { backgroundColor: theme.surfaceMuted }]}
                 onPress={onToggleRoots}
             >
                 <Ionicons
@@ -41,18 +42,18 @@ function DestinationStoragePicker(props: DestinationStoragePickerProps) {
                     color={theme.text}
                     size={18}
                 />
-                <Text style={[OPERATION_DESTINATION.storageText, { color: theme.text }]}>
+                <Text style={[storageText, { color: theme.text }]}>
                     {remoteDestination ? "Red" : root.name}
                 </Text>
                 {!remoteDestination && <Ionicons name="chevron-down" color={theme.text} size={18} />}
             </Pressable>
             {showRoots && (
                 <View
-                    style={[OPERATION_DESTINATION.roots, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                    style={[operationDestinationRoots, { backgroundColor: theme.surface, borderColor: theme.border }]}
                 >
                     {roots.map((item) => (
-                        <Pressable key={item.id} style={OPERATION_DESTINATION.root} onPress={() => onSelectRoot(item)}>
-                            <Text style={[OPERATION_DESTINATION.rootText, { color: theme.text }]}>{item.name}</Text>
+                        <Pressable key={item.id} style={operationDestinationRoot} onPress={() => onSelectRoot(item)}>
+                            <Text style={[rootText, { color: theme.text }]}>{item.name}</Text>
                         </Pressable>
                     ))}
                 </View>
@@ -62,20 +63,21 @@ function DestinationStoragePicker(props: DestinationStoragePickerProps) {
 }
 
 function DestinationDirectoryList(props: DestinationDirectoryListProps) {
+    const { directoryList, loading, directory, directoryText, parentDirectoryText } = OPERATION_DESTINATION;
     const { directories, isLoading, onNavigateToParent, onOpenDirectory } = props;
     const { theme } = useTheme();
 
     return (
-        <View style={[OPERATION_DESTINATION.directoryList, { borderColor: theme.border }]}>
+        <View style={[directoryList, { borderColor: theme.border }]}>
             {isLoading ? (
-                <ActivityIndicator color={theme.accent} size="large" style={OPERATION_DESTINATION.loading} />
+                <ActivityIndicator color={theme.accent} size="large" style={loading} />
             ) : (
                 <ScrollView>
-                    <Pressable style={OPERATION_DESTINATION.directory} onPress={onNavigateToParent}>
+                    <Pressable style={directory} onPress={onNavigateToParent}>
                         <Ionicons name="arrow-up-outline" color={theme.textMuted} size={18} />
-                        <Text style={[OPERATION_DESTINATION.directoryText, { color: theme.text }]}>
+                        <Text style={[directoryText, { color: theme.text }]}>
                             ..{" "}
-                            <Text style={[OPERATION_DESTINATION.parentDirectoryText, { color: theme.textMuted }]}>
+                            <Text style={[parentDirectoryText, { color: theme.textMuted }]}>
                                 (Carpeta anterior)
                             </Text>
                         </Text>
@@ -83,11 +85,11 @@ function DestinationDirectoryList(props: DestinationDirectoryListProps) {
                     {directories.map((name) => (
                         <Pressable
                             key={name}
-                            style={OPERATION_DESTINATION.directory}
+                            style={directory}
                             onPress={() => onOpenDirectory(name)}
                         >
                             <Ionicons name="folder-outline" color={theme.textMuted} size={18} />
-                            <Text style={[OPERATION_DESTINATION.directoryText, { color: theme.text }]}>{name}</Text>
+                            <Text style={[directoryText, { color: theme.text }]}>{name}</Text>
                             <Ionicons name="chevron-forward" color={theme.textMuted} size={18} />
                         </Pressable>
                     ))}
@@ -116,6 +118,10 @@ function getDirectories(entries: FtpEntry[] | FileSystemEntry[], remote: boolean
 }
 
 export default function OperationDestinationModal(props: DestinationOperationModalProps) {
+    const {
+        backdrop, container, titleRow, title, pathRow, footer, create, createText, actions,
+        cancel: operationDestinationCancel, cancelText, accept, acceptText: operationDestinationAcceptText
+    } = OPERATION_DESTINATION;
     const {
         acceptDisabled = false,
         acceptText,
@@ -374,15 +380,15 @@ export default function OperationDestinationModal(props: DestinationOperationMod
 
     return (
         <Modal animationType="fade" transparent visible={visible} onRequestClose={cancel}>
-            <View style={OPERATION_DESTINATION.backdrop}>
+            <View style={backdrop}>
                 <View
                     style={[
-                        OPERATION_DESTINATION.container,
+                        container,
                         { backgroundColor: theme.surface, borderColor: theme.border }
                     ]}
                 >
-                    <View style={OPERATION_DESTINATION.titleRow}>
-                        <Text style={[OPERATION_DESTINATION.title, { color: theme.text }]}>
+                    <View style={titleRow}>
+                        <Text style={[title, { color: theme.text }]}>
                             {actionLabel} {operationSelectedCount}{" "}
                             {operationSelectedCount === 1 ? "archivo" : "archivos"}
                         </Text>
@@ -395,7 +401,7 @@ export default function OperationDestinationModal(props: DestinationOperationMod
                         onSelectRoot={selectRoot}
                         onToggleRoots={() => setShowRoots((current) => !current)}
                     />
-                    <View style={OPERATION_DESTINATION.pathRow}>
+                    <View style={pathRow}>
                         <Breadcrumb dir={dir} onNavigate={navigateTo} />
                     </View>
                     <DestinationDirectoryList
@@ -404,21 +410,21 @@ export default function OperationDestinationModal(props: DestinationOperationMod
                         onNavigateToParent={navigateToParent}
                         onOpenDirectory={openDirectory}
                     />
-                    <View style={OPERATION_DESTINATION.footer}>
-                        <Pressable style={OPERATION_DESTINATION.create} onPress={() => setShowCreateDirectory(true)}>
+                    <View style={footer}>
+                        <Pressable style={create} onPress={() => setShowCreateDirectory(true)}>
                             <Ionicons name="folder-open-outline" color={theme.text} size={18} />
-                            <Text style={[OPERATION_DESTINATION.createText, { color: theme.text }]}>Nueva carpeta</Text>
+                            <Text style={[createText, { color: theme.text }]}>Nueva carpeta</Text>
                         </Pressable>
-                        <View style={OPERATION_DESTINATION.actions}>
-                            <Pressable style={OPERATION_DESTINATION.cancel} onPress={cancel}>
-                                <Text style={[OPERATION_DESTINATION.cancelText, { color: theme.danger }]}>Cancelar</Text>
+                        <View style={actions}>
+                            <Pressable style={operationDestinationCancel} onPress={cancel}>
+                                <Text style={[cancelText, { color: theme.danger }]}>Cancelar</Text>
                             </Pressable>
                             <Pressable
                                 disabled={acceptDisabled}
-                                style={[OPERATION_DESTINATION.accept, { backgroundColor: theme.accent }]}
+                                style={[accept, { backgroundColor: theme.accent }]}
                                 onPress={() => void confirm()}
                             >
-                                <Text style={OPERATION_DESTINATION.acceptText}>
+                                <Text style={operationDestinationAcceptText}>
                                     {acceptText ?? `${actionLabel} aquí`}
                                 </Text>
                             </Pressable>

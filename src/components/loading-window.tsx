@@ -8,13 +8,14 @@ import { useAppContext } from "./app-context-provider";
 const MINIMUM_DISPLAY_MS = 1500;
 
 export default function LoadingWindow() {
+    const { image, parent, backgroundImage } = LOADING;
     const { isLoading } = useAppContext();
     const [visible, setVisible] = useState<boolean>(false);
     const [shownAt, setShownAt] = useState<number | null>(null);
     const { mode, theme } = useTheme();
     const common = COMMON_STYLES[mode];
     const scale = useRef(new Animated.Value(1)).current;
-    const imageStyle = [LOADING.image, { transform: [{ scale }] }];
+    const imageStyle = [image, { transform: [{ scale }] }];
 
     useEffect(() => {
         if (isLoading) {
@@ -60,11 +61,11 @@ export default function LoadingWindow() {
 
     return (
         <Modal animationType="fade" visible={visible} onShow={() => setShownAt(Date.now())}>
-            <View style={[LOADING.parent, { backgroundColor: theme.background }]}>
+            <View style={[parent, { backgroundColor: theme.background }]}>
                 <Image
                     source={require("../../assets/images/background.jpg")}
                     resizeMode="cover"
-                    style={[common.absoluteImage, common.contentBackgroundImage, LOADING.backgroundImage]}
+                    style={[common.absoluteImage, common.contentBackgroundImage, backgroundImage]}
                 />
                 <Animated.Image style={imageStyle} source={require("../../assets/images/icon.png")} />
             </View>

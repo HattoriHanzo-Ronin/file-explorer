@@ -12,6 +12,9 @@ import type { ValidationErrors } from "../types/ui";
 import type { UserMenuProps } from "../types/components";
 
 export default function UserMenu(props: UserMenuProps) {
+    const {
+        backdrop, container, option, optionText, logoutText, lineInput, validationError, fieldLabel, passwordField, passwordInput
+    } = USER_MENU;
     const { onClose, onLogout, visible } = props;
     const { theme } = useTheme();
     const { setUser, user } = useAppContext();
@@ -89,19 +92,19 @@ export default function UserMenu(props: UserMenuProps) {
     return (
         <>
             <Modal animationType="fade" transparent visible={visible} onRequestClose={onClose}>
-                <Pressable style={USER_MENU.backdrop} onPress={onClose}>
+                <Pressable style={backdrop} onPress={onClose}>
                     <View
-                        style={[USER_MENU.container, { backgroundColor: theme.surface, borderColor: theme.border }]}
+                        style={[container, { backgroundColor: theme.surface, borderColor: theme.border }]}
                         onStartShouldSetResponder={() => true}
                     >
-                        <Pressable style={USER_MENU.option} onPress={() => setDialog("username")}>
-                            <Text style={[USER_MENU.optionText, { color: theme.text }]}>Cambiar nombre de usuario</Text>
+                        <Pressable style={option} onPress={() => setDialog("username")}>
+                            <Text style={[optionText, { color: theme.text }]}>Cambiar nombre de usuario</Text>
                         </Pressable>
-                        <Pressable style={USER_MENU.option} onPress={() => setDialog("password")}>
-                            <Text style={[USER_MENU.optionText, { color: theme.text }]}>Cambiar contraseña</Text>
+                        <Pressable style={option} onPress={() => setDialog("password")}>
+                            <Text style={[optionText, { color: theme.text }]}>Cambiar contraseña</Text>
                         </Pressable>
-                        <Pressable style={USER_MENU.option} onPress={() => void logout()}>
-                            <Text style={USER_MENU.logoutText}>Cerrar sesión</Text>
+                        <Pressable style={option} onPress={() => void logout()}>
+                            <Text style={logoutText}>Cerrar sesión</Text>
                         </Pressable>
                     </View>
                 </Pressable>
@@ -116,7 +119,7 @@ export default function UserMenu(props: UserMenuProps) {
                 {dialog === "username" ? (
                     <>
                         <TextInput
-                            style={[USER_MENU.lineInput, { borderBottomColor: theme.border, color: theme.text }]}
+                            style={[lineInput, { borderBottomColor: theme.border, color: theme.text }]}
                             value={username}
                             returnKeyType="done"
                             onSubmitEditing={() => void acceptDialog()}
@@ -127,17 +130,17 @@ export default function UserMenu(props: UserMenuProps) {
                             autoFocus
                         />
                         {usernameErrors.username?.map((message) => (
-                            <Text key={message} style={[USER_MENU.validationError, { color: theme.danger }]}>
+                            <Text key={message} style={[validationError, { color: theme.danger }]}>
                                 {message}
                             </Text>
                         ))}
                     </>
                 ) : (
                     <>
-                        <Text style={[USER_MENU.fieldLabel, { color: theme.text }]}>Contraseña actual:</Text>
-                        <View style={[USER_MENU.passwordField, { borderBottomColor: theme.border }]}>
+                        <Text style={[fieldLabel, { color: theme.text }]}>Contraseña actual:</Text>
+                        <View style={[passwordField, { borderBottomColor: theme.border }]}>
                             <TextInput
-                                style={[USER_MENU.passwordInput, { color: theme.text }]}
+                                style={[passwordInput, { color: theme.text }]}
                                 value={currentPassword}
                                 onChangeText={(value) => {
                                     setCurrentPassword(value);
@@ -154,14 +157,14 @@ export default function UserMenu(props: UserMenuProps) {
                             </Pressable>
                         </View>
                         {passwordErrors.currentPassword?.map((message) => (
-                            <Text key={message} style={[USER_MENU.validationError, { color: theme.danger }]}>
+                            <Text key={message} style={[validationError, { color: theme.danger }]}>
                                 {message}
                             </Text>
                         ))}
-                        <Text style={[USER_MENU.fieldLabel, { color: theme.text }]}>Nueva contraseña:</Text>
-                        <View style={[USER_MENU.passwordField, { borderBottomColor: theme.border }]}>
+                        <Text style={[fieldLabel, { color: theme.text }]}>Nueva contraseña:</Text>
+                        <View style={[passwordField, { borderBottomColor: theme.border }]}>
                             <TextInput
-                                style={[USER_MENU.passwordInput, { color: theme.text }]}
+                                style={[passwordInput, { color: theme.text }]}
                                 value={newPassword}
                                 returnKeyType="done"
                                 onSubmitEditing={() => void acceptDialog()}
@@ -180,7 +183,7 @@ export default function UserMenu(props: UserMenuProps) {
                             </Pressable>
                         </View>
                         {passwordErrors.newPassword?.map((message) => (
-                            <Text key={message} style={[USER_MENU.validationError, { color: theme.danger }]}>
+                            <Text key={message} style={[validationError, { color: theme.danger }]}>
                                 {message}
                             </Text>
                         ))}
