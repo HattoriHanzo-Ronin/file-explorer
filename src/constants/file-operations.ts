@@ -61,6 +61,7 @@ export const FILE_OPERATION_NOTIFICATION_TEXTS = Object.freeze({
     localExtractInterrupted: "Extracción interrumpida",
     completed: "Operación completada",
     failed: "No se pudo completar la operación",
+    serverConnection: "No se pudo conectar con el servidor",
     cancelled: "Operación cancelada",
     interrupted: "Operación interrumpida",
     cancelAction: "Cancelar"
