@@ -19,6 +19,9 @@ export default class AuthUtils {
     private setUser: (user: AuthUser | null) => void;
     private storage: Storage;
     private apiUtils: ApiUtils;
+    private restoreSessionRequest: Promise<boolean> | null = null;
+    private sessionRevision = 0;
+    private sessionActive = false;
 
     constructor(
         setIsAuthenticated: (isAuthenticated: boolean) => void,
@@ -53,17 +56,21 @@ export default class AuthUtils {
     /**
      * Restores the current authentication session
      *
+     * @param requestRevision Revision used by the failed request
      * @returns Whether the session was restored
      */
-    async restoreSession(): Promise<boolean> {
-        const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
-        if (!refreshToken) {
-            this.clearSession();
-            return false;
+    async restoreSession(requestRevision?: number): Promise<boolean> {
+        if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
+            return this.sessionActive;
         }
 
-        const { success } = await this.authenticate(() => this.apiUtils.refreshToken(refreshToken));
-        return success;
+        if (!this.restoreSessionRequest) {
+            this.restoreSessionRequest = this.restoreCurrentSession(requestRevision).finally(() => {
+                this.restoreSessionRequest = null;
+            });
+        }
+
+        return this.restoreSessionRequest;
     }
 
     /**
@@ -93,6 +100,26 @@ export default class AuthUtils {
         }
 
         UiUtils.showMessage({ message: result.error.message });
+    }
+
+    /** Returns the current authentication revision */
+    get revision(): number {
+        return this.sessionRevision;
+    }
+
+    private async restoreCurrentSession(requestRevision?: number): Promise<boolean> {
+        const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
+        if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
+            return this.sessionActive;
+        }
+
+        if (!refreshToken) {
+            this.clearSession();
+            return false;
+        }
+
+        const { success } = await this.authenticate(() => this.apiUtils.refreshToken(refreshToken));
+        return success;
     }
 
     /**
@@ -127,6 +154,8 @@ export default class AuthUtils {
                 return config;
             });
             this.setUser(user);
+            this.sessionRevision++;
+            this.sessionActive = true;
             this.setIsAuthenticated(true);
         }
 
@@ -155,6 +184,8 @@ export default class AuthUtils {
 
     private clearSession(): void {
         AuthUtils.SESSION_GENERATION++;
+        this.sessionRevision++;
+        this.sessionActive = false;
         this.apiUtils.clearSocketSession();
         if (AuthUtils.AUTH_INTERCEPTOR_ID !== null) {
             axios.interceptors.request.eject(AuthUtils.AUTH_INTERCEPTOR_ID);
