@@ -12,8 +12,13 @@ import com.hhrcore.fileexplorer.thumbnail.cache.ThumbnailCache
 import com.hhrcore.fileexplorer.thumbnail.cache.ThumbnailSnapshot
 import java.io.BufferedInputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.net.ConnectException
+import java.net.SocketException
+import java.net.SocketTimeoutException
+import java.net.UnknownHostException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -124,7 +129,28 @@ class FileOperationEngine(
         } catch (error: Throwable) {
             Log.e(LOG_TAG, "File operation ${record.id} (${record.operation}) failed", error)
             record.status = if (cancelled.contains(record.id)) FileOperationRecord.STATUS_CANCELLED else FileOperationRecord.STATUS_FAILED
-            record.error = (error as? ApiException)?.apiError
+            record.error = (error as? ApiException)?.apiError ?: if (
+                record.status != FileOperationRecord.STATUS_CANCELLED &&
+                record.operation in setOf(
+                    FileOperationRecord.OPERATION_UPLOAD,
+                    FileOperationRecord.OPERATION_DOWNLOAD,
+                    FileOperationRecord.OPERATION_REMOTE_MKDIR,
+                    FileOperationRecord.OPERATION_REMOTE_RENAME,
+                    FileOperationRecord.OPERATION_REMOTE_MOVE,
+                    FileOperationRecord.OPERATION_REMOTE_COPY,
+                    FileOperationRecord.OPERATION_REMOTE_DELETE
+                ) && (error is ApiException && error.status in setOf(502, 503, 504) ||
+                    generateSequence(error) { it.cause }.any {
+                        it is RemoteConnectionException || it is ConnectException || it is UnknownHostException ||
+                            it is SocketTimeoutException || it is SocketException
+                    })
+            ) {
+                JSONObject().put("code", "NETWORK_ERROR").put(
+                    "message", record.notificationTexts.optString("serverConnection", record.notificationTexts.optString("failed"))
+                )
+            } else {
+                null
+            }
             val paths = record.mediaPaths + mediaPathsForRecovery(record.createdPaths)
             try {
                 rollback(record, accessToken)
@@ -410,9 +436,9 @@ class FileOperationEngine(
         val call = remoteTransferClient.newCall(Request.Builder().url(url).get().header("Authorization", "Bearer $token").build())
         registerCall(record.id, call)
         try {
-            call.execute().use { response ->
+            network { call.execute() }.use { response ->
                 if (!response.isSuccessful) {
-                    throw ApiException(response.body?.string(), response.code)
+                    throw ApiException(network { response.body?.string() }, response.code)
                 }
 
                 val contentLength = response.body?.contentLength() ?: -1L
@@ -427,7 +453,7 @@ class FileOperationEngine(
                         val buffer = ByteArray(BUFFER_SIZE)
                         while (true) {
                             checkCancelled(record.id)
-                            val read = input.read(buffer)
+                            val read = network { input.read(buffer) }
                             if (read < 0) {
                                 break
                             }
@@ -472,8 +498,8 @@ class FileOperationEngine(
         val call = remoteTransferClient.newCall(httpRequest, 0)
         registerCall(record.id, call)
         try {
-            call.execute().use { response ->
-                val responseBody = response.body?.string().orEmpty()
+            network { call.execute() }.use { response ->
+                val responseBody = network { response.body?.string() }.orEmpty()
                 if (!response.isSuccessful) {
                     throw ApiException(responseBody, response.code)
                 }
@@ -518,8 +544,8 @@ class FileOperationEngine(
         val call = remoteTransferClient.newCall(request.newBuilder().header("Authorization", "Bearer $token").build(), 0)
         registerCall(record.id, call)
         try {
-            call.execute().use { response ->
-                val body = response.body?.string().orEmpty()
+            network { call.execute() }.use { response ->
+                val body = network { response.body?.string() }.orEmpty()
                 if (!response.isSuccessful) {
                     throw ApiException(body, response.code)
                 }
@@ -1137,8 +1163,8 @@ class FileOperationEngine(
         val call = remoteTransferClient.newCall(request)
         registerCall(record.id, call)
         try {
-            call.execute().use { response ->
-                val body = response.body?.string().orEmpty()
+            network { call.execute() }.use { response ->
+                val body = network { response.body?.string() }.orEmpty()
                 if (!response.isSuccessful) {
                     throw ApiException(body, response.code)
                 }
@@ -1160,8 +1186,8 @@ class FileOperationEngine(
         val call = remoteTransferClient.newCall(authorized)
         registerCall(record.id, call)
         try {
-            call.execute().use { response ->
-                val body = response.body?.string().orEmpty()
+            network { call.execute() }.use { response ->
+                val body = network { response.body?.string() }.orEmpty()
                 if (!response.isSuccessful) {
                     throw ApiException(body, response.code)
                 }
@@ -1362,6 +1388,14 @@ class FileOperationEngine(
 
     }
 
+    private inline fun <T> network(action: () -> T): T {
+        try {
+            return action()
+        } catch (error: IOException) {
+            throw RemoteConnectionException(error)
+        }
+    }
+
     private fun requireToken(token: String?): String = token
         ?: throw IllegalArgumentException("Falta el token de acceso")
 
@@ -1378,13 +1412,13 @@ class FileOperationEngine(
         override fun contentType() = contentType
         override fun contentLength() = length
         override fun writeTo(sink: BufferedSink) {
-            RandomAccessFile(file, "r").use { source ->
-                source.seek(offset)
+            localFile { RandomAccessFile(file, "r") }.use { source ->
+                localFile { source.seek(offset) }
                 val buffer = ByteArray(BUFFER_SIZE)
                 var remaining = length
                 var sent = 0L
                 while (remaining > 0) {
-                    val read = source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt())
+                    val read = localFile { source.read(buffer, 0, minOf(buffer.size.toLong(), remaining).toInt()) }
                     if (read < 0) {
                         throw IllegalStateException("El archivo terminó antes del offset esperado")
                     }
@@ -1396,15 +1430,27 @@ class FileOperationEngine(
                 }
             }
         }
+
+        private inline fun <T> localFile(action: () -> T): T {
+            try {
+                return action()
+            } catch (error: IOException) {
+                throw LocalFileException(error)
+            }
+        }
     }
 
-    private class ApiException(body: String?, status: Int) : RuntimeException() {
+    private class ApiException(body: String?, val status: Int) : RuntimeException() {
         val apiError = runCatching {
             JSONObject(body.orEmpty()).takeIf { it.has("code") && it.has("message") }
         }.getOrNull()
 
         override val message = apiError?.optString("message") ?: "Error HTTP $status"
     }
+
+    private class RemoteConnectionException(cause: IOException) : IOException(cause)
+
+    private class LocalFileException(cause: IOException) : RuntimeException(cause)
 
     companion object {
         private const val LOG_TAG = "FileOperationEngine"

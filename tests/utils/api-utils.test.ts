@@ -56,6 +56,7 @@ function createApiUtils() {
 describe("ApiUtils", () => {
     beforeEach(() => {
         jest.clearAllMocks();
+        jest.mocked(isAxiosError).mockReturnValue(false);
         MockWebSocket.autoOpen = true;
         MockWebSocket.instances = [];
         globalThis.WebSocket = MockWebSocket as unknown as typeof WebSocket;
@@ -264,6 +265,44 @@ describe("ApiUtils", () => {
         jest.mocked(axios.get).mockRejectedValue({ response: { data: error } });
         jest.mocked(isAxiosError).mockReturnValue(true);
         await expect(apiUtils.getDirectory()).resolves.toEqual({ success: false, error });
+    });
+
+    it.each(["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED"])("reports connection error %s", async (code) => {
+        const { apiUtils } = createApiUtils();
+        jest.mocked(axios.get).mockRejectedValue({ code, message: "Network Error" });
+        jest.mocked(isAxiosError).mockReturnValue(true);
+        await expect(apiUtils.getDirectory()).resolves.toEqual({
+            success: false,
+            error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
+        });
+    });
+
+    it.each([502, 503, 504])("reports an unavailable server for gateway response %s", async (status) => {
+        const { apiUtils } = createApiUtils();
+        jest.mocked(axios.get).mockRejectedValue({ response: { status, data: "Bad Gateway" } });
+        jest.mocked(isAxiosError).mockReturnValue(true);
+        await expect(apiUtils.getDirectory()).resolves.toEqual({
+            success: false,
+            error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
+        });
+    });
+
+    it("preserves a structured API error in a gateway response", async () => {
+        const { apiUtils } = createApiUtils();
+        const error = { code: "FTP_DIR_FAILED", message: "Error al listar el directorio" };
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 502, data: error } });
+        jest.mocked(isAxiosError).mockReturnValue(true);
+        await expect(apiUtils.getDirectory()).resolves.toEqual({ success: false, error });
+    });
+
+    it("uses a generic error for an unstructured HTTP failure", async () => {
+        const { apiUtils } = createApiUtils();
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 500, data: "Internal Server Error" } });
+        jest.mocked(isAxiosError).mockReturnValue(true);
+        await expect(apiUtils.getDirectory()).resolves.toEqual({
+            success: false,
+            error: { code: "FILE_OPERATION_FAILED", message: "No se pudo completar la operación" }
+        });
     });
 
     it.each(["createDirectory", "rename"] as const)("updates the version from %s results", async (operation) => {

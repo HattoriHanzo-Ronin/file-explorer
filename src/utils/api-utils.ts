@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import { FILE_OPERATION_NOTIFICATION_TEXTS } from "../constants/file-operations";
 import type { ApiError } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
 import type {
@@ -575,20 +576,24 @@ export default class ApiUtils {
         try {
             return { success: true, data: await callback() };
         } catch (err) {
-            let error: ApiError = { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" };
-            if (
-                typeof err === "object" &&
-                err !== null &&
-                "code" in err &&
-                typeof err.code === "string" &&
-                "message" in err &&
-                typeof err.message === "string"
+            const { failed, serverConnection } = FILE_OPERATION_NOTIFICATION_TEXTS;
+            let error: ApiError = { code: "FILE_OPERATION_FAILED", message: failed };
+            if (isAxiosError<ApiError>(err)) {
+                if (err.response) {
+                    const { data, status } = err.response;
+                    if (typeof data === "object" && data !== null && typeof data.code === "string" && typeof data.message === "string") {
+                        error = data;
+                    } else if ([502, 503, 504].includes(status)) {
+                        error = { code: "NETWORK_ERROR", message: serverConnection };
+                    }
+                } else if (["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"].includes(err.code ?? "")) {
+                    error = { code: "NETWORK_ERROR", message: serverConnection };
+                }
+            } else if (
+                typeof err === "object" && err !== null && "code" in err && typeof err.code === "string" &&
+                "message" in err && typeof err.message === "string"
             ) {
                 error = err as ApiError;
-            }
-
-            if (isAxiosError<ApiError>(err) && err.response) {
-                error = err.response.data;
             }
 
             return { success: false, error };
