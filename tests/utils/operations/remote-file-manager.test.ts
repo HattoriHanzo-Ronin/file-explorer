@@ -47,13 +47,12 @@ function completedOperation(operation: "REMOTE_MOVE" | "REMOTE_DELETE"): FileOpe
         result:
             operation === "REMOTE_MOVE"
                 ? {
-                      source: { dir: "source", version: "8" },
-                      destination: { dir: "target", version: "9" },
-                      changes: [{ path: "file.txt", targetPath: "target/file.txt", type: "FILE", completed: 1, total: 1 }]
+                      origin: { entries: [], version: "8" },
+                      destination: { entries: [{ name: "file.txt", type: "FILE" }], version: "9" }
                   }
                 : {
                       version: "9",
-                      changes: [{ path: "file.txt", type: "FILE", completed: 1, total: 1 }]
+                      entries: []
                   }
     };
 }
@@ -137,7 +136,7 @@ describe("RemoteFileManager", () => {
         expect(remoteFileOperation.startUpload).toHaveBeenCalledWith(expect.objectContaining({ entries }));
     });
 
-    it("normalizes root paths and returns completed remote move changes", async () => {
+    it("normalizes root paths and returns both updated directories after a move", async () => {
         const { listener, manager, remoteFileOperation } = createManager();
         remoteFileOperation.startMove.mockImplementation(async () => {
             void Promise.resolve().then(() => listener()(completedOperation("REMOTE_MOVE")));
@@ -155,6 +154,17 @@ describe("RemoteFileManager", () => {
         expect(remoteFileOperation.startMove.mock.calls[0][0]).not.toHaveProperty("remoteDir");
     });
 
+    it("returns the complete updated directory after a remote deletion", async () => {
+        const { listener, manager, remoteFileOperation } = createManager();
+        remoteFileOperation.startDelete.mockImplementation(async () => {
+            void Promise.resolve().then(() => listener()(completedOperation("REMOTE_DELETE")));
+            return "REMOTE_DELETE-1";
+        });
+        await expect(manager.delete({ dir: "source", entries: [{ name: "file.txt", type: "FILE" }] })).resolves.toEqual({
+            success: true, data: { entries: [], version: "9" }
+        });
+    });
+
     it("returns the result of a remote copy and keeps both directories busy while it runs", async () => {
         const { listener, manager, remoteFileOperation } = createManager();
         const completed: FileOperationSnapshot = {
@@ -162,8 +172,8 @@ describe("RemoteFileManager", () => {
             id: "copy-1",
             operation: "REMOTE_COPY",
             result: {
-                destination: { dir: "target", version: "9" },
-                changes: [{ path: "file.txt", targetPath: "file (1).txt", type: "FILE", completed: 1, total: 1 }]
+                entries: [{ name: "file (1).txt", type: "FILE", supportsThumbnail: true }],
+                version: "9"
             }
         };
         remoteFileOperation.startCopy.mockImplementation(async () => {

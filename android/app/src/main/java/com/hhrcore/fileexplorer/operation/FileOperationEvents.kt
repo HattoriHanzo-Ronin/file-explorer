@@ -63,48 +63,32 @@ object FileOperationEvents {
     }
 
     private fun toResultMap(result: org.json.JSONObject): WritableMap = Arguments.createMap().apply {
-        if (result.has("changes")) {
-            if (result.has("version")) {
-                putString("version", result.getString("version"))
-            }
-            if (result.has("source")) {
-                putMap("source", toDirectoryVersionMap(result.getJSONObject("source")))
-                putMap("destination", toDirectoryVersionMap(result.getJSONObject("destination")))
-            }
-
-            putArray("changes", Arguments.createArray().apply {
-                val changes = result.getJSONArray("changes")
-                for (index in 0 until changes.length()) {
-                    val change = changes.getJSONObject(index)
-                    pushMap(Arguments.createMap().apply {
-                        putString("path", change.getString("path"))
-                        change.optString("targetPath").takeIf(String::isNotEmpty)?.let { putString("targetPath", it) }
-                        putString("type", change.getString("type"))
-                        putInt("completed", change.getInt("completed"))
-                        putInt("total", change.getInt("total"))
-                    })
-                }
-            })
+        if (result.has("origin")) {
+            putMap("origin", toDirectoryMap(result.getJSONObject("origin")))
+            putMap("destination", toDirectoryMap(result.getJSONObject("destination")))
         } else {
-            putString("version", result.getString("version"))
-            putArray("entries", Arguments.createArray().apply {
-                val entries = result.getJSONArray("entries")
-                for (index in 0 until entries.length()) {
-                    val entry = entries.getJSONObject(index)
-                    pushMap(Arguments.createMap().apply {
-                        putString("name", entry.getString("name"))
-                        putString("type", entry.getString("type"))
-                        if (entry.has("supportsThumbnail")) {
-                            putBoolean("supportsThumbnail", entry.getBoolean("supportsThumbnail"))
-                        }
-                    })
-                }
-            })
+            putDirectoryEntries(this, result)
         }
     }
 
-    private fun toDirectoryVersionMap(directory: org.json.JSONObject): WritableMap = Arguments.createMap().apply {
-        putString("dir", directory.getString("dir"))
-        putString("version", directory.getString("version"))
+    private fun toDirectoryMap(directory: org.json.JSONObject): WritableMap = Arguments.createMap().apply {
+        putDirectoryEntries(this, directory)
+    }
+
+    private fun putDirectoryEntries(target: WritableMap, directory: org.json.JSONObject): Unit {
+        target.putString("version", directory.getString("version"))
+        target.putArray("entries", Arguments.createArray().apply {
+            val entries = directory.getJSONArray("entries")
+            for (index in 0 until entries.length()) {
+                val entry = entries.getJSONObject(index)
+                pushMap(Arguments.createMap().apply {
+                    putString("name", entry.getString("name"))
+                    putString("type", entry.getString("type"))
+                    if (entry.has("supportsThumbnail")) {
+                        putBoolean("supportsThumbnail", entry.getBoolean("supportsThumbnail"))
+                    }
+                })
+            }
+        })
     }
 }

@@ -1,9 +1,4 @@
-import type {
-    RemoteDeleteOperationResult,
-    RemoteDirectoryOperationResult,
-    RemoteCopyOperationResult,
-    RemoteMoveOperationResult
-} from "./file-operations";
+import type { RemoteDirectoryOperationResult, RemoteMoveOperationResult } from "./file-operations";
 
 export type FtpEntryType = "DIR" | "FILE";
 
@@ -68,6 +63,6 @@ export type DeleteEntriesRequest = EntriesRequest;
 export type GetDirectoryResponse = RemoteDirectoryOperationResult;
 export type CreateDirectoryResponse = RemoteDirectoryOperationResult;
 export type MoveEntriesResponse = RemoteMoveOperationResult;
-export type CopyEntriesResponse = RemoteCopyOperationResult;
+export type CopyEntriesResponse = RemoteDirectoryOperationResult;
 export type RenameEntryResponse = RemoteDirectoryOperationResult;
-export type DeleteEntriesResponse = RemoteDeleteOperationResult;
+export type DeleteEntriesResponse = RemoteDirectoryOperationResult;

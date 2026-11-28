@@ -306,18 +306,16 @@ describe("ApiUtils", () => {
         remoteFileManager.move.mockResolvedValue({
             success: true,
             data: {
-                source: { dir: ".", version: "7" },
-                destination: { dir: "target", version: "8" },
-                changes: [{ path: "photo.jpg", type: "FILE", completed: 1, total: 1 }]
+                origin: { entries: [], version: "7" },
+                destination: { entries: ENTRIES, version: "8" }
             }
         });
         await expect(apiUtils.moveEntries({ dir: "source", destination: "target", entries: ENTRIES })).resolves.toEqual(
             {
                 success: true,
                 data: {
-                    source: { dir: ".", version: "7" },
-                    destination: { dir: "target", version: "8" },
-                    changes: [{ path: "photo.jpg", type: "FILE", completed: 1, total: 1 }]
+                    origin: { entries: [], version: "7" },
+                    destination: { entries: ENTRIES, version: "8" }
                 }
             }
         );

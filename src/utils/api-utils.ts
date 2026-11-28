@@ -341,7 +341,7 @@ export default class ApiUtils {
      * @param request.dir Source directory
      * @param request.entries Entries to move
      * @param request.destination Destination directory
-     * @returns Confirmed moved entries
+     * @returns Updated origin and destination directories
      */
     async moveEntries(request: MoveEntriesRequest): Promise<ApiResponse<MoveEntriesResponse>> {
         if (this.normalizeDir(request.dir) === this.normalizeDir(request.destination)) {
@@ -367,7 +367,7 @@ export default class ApiUtils {
      * @param request.dir Source directory
      * @param request.entries Entries to copy
      * @param request.destination Destination directory
-     * @returns Confirmed copied entries
+     * @returns Updated destination directory
      */
     async copyEntries(request: CopyEntriesRequest): Promise<ApiResponse<CopyEntriesResponse>> {
         return this.executeRequest(async () => {
@@ -413,7 +413,7 @@ export default class ApiUtils {
      *
      * @param request.dir Remote directory
      * @param request.entries Entries to delete
-     * @returns Confirmed deleted entries
+     * @returns Updated directory
      */
     async deleteEntries(request: DeleteEntriesRequest): Promise<ApiResponse<DeleteEntriesResponse>> {
         return this.executeRequest(async () => {
