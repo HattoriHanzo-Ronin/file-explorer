@@ -88,10 +88,11 @@ export default function OperationProvider(props: PropsWithChildren) {
             const { isBackground = false, showError = !isBackground } = options;
             return (async function execute(canRetry: boolean): Promise<ApiResponse<T>> {
                 const executeRequest = async (): Promise<ApiResponse<T>> => {
+                    const revision = authUtils.revision;
                     const result = await request(apiUtils);
                     if (!result.success) {
                         const { code, message } = result.error;
-                        if (canRetry && code === "INVALID_TOKEN" && (await authUtils.restoreSession())) {
+                        if (canRetry && code === "INVALID_TOKEN" && (await authUtils.restoreSession(revision))) {
                             return execute(false);
                         }
 

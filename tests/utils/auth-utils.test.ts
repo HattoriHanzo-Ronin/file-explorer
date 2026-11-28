@@ -94,6 +94,30 @@ describe("AuthUtils", () => {
         expect(apiUtils.refreshToken).toHaveBeenCalledWith(refreshToken);
     });
 
+    it("shares one refresh between concurrent session restorations", async () => {
+        const { apiUtils, authUtils, storage } = createAuthUtils();
+        storage.get.mockResolvedValue({ refreshToken: "stored" });
+        let finishRefresh!: (result: { success: true; data: LoginResponse }) => void;
+        apiUtils.refreshToken.mockReturnValue(new Promise((resolve) => { finishRefresh = resolve; }));
+        const first = authUtils.restoreSession();
+        const second = authUtils.restoreSession();
+        await Promise.resolve();
+        expect(apiUtils.refreshToken).toHaveBeenCalledTimes(1);
+        finishRefresh({ success: true, data: RESPONSE });
+        await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
+        expect(storage.delete).not.toHaveBeenCalled();
+    });
+
+    it("does not refresh again for an error from before a successful refresh", async () => {
+        const { apiUtils, authUtils, storage } = createAuthUtils();
+        storage.get.mockResolvedValue({ refreshToken: "stored" });
+        apiUtils.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
+        const revision = authUtils.revision;
+        await expect(authUtils.restoreSession(revision)).resolves.toBe(true);
+        await expect(authUtils.restoreSession(revision)).resolves.toBe(true);
+        expect(apiUtils.refreshToken).toHaveBeenCalledTimes(1);
+    });
+
     it("refreshes an expired access token before retrying logout", async () => {
         const { apiUtils, authUtils, storage } = createAuthUtils();
         const refreshToken = { refreshToken: "stored" };
