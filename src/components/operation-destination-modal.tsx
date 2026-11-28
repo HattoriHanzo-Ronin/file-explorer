@@ -11,7 +11,7 @@ import type {
 } from "../types/components";
 import type { FileSystemEntry, LocalDirectoryUpdate, StorageRoot } from "../types/files";
 import type { CreateDirectoryResponse, FtpEntry } from "../types/ftp";
-import type { RemoteCopyOperationResult, RemoteMoveOperationResult } from "../types/file-operations";
+import type { RemoteDirectoryOperationResult, RemoteMoveOperationResult } from "../types/file-operations";
 import { OPERATION_DESTINATION } from "../styles/components/style";
 import UiUtils from "../utils/ui-utils";
 import Breadcrumb from "./breadcrumb";
@@ -263,35 +263,27 @@ export default function OperationDestinationModal(props: DestinationOperationMod
 
     async function copyMoveRemote(move: boolean) {
         const selectedEntries = modifyFtpFile.map(({ path, type }) => ({ name: path, type }));
-        const result = await executeApiRequest<RemoteCopyOperationResult | RemoteMoveOperationResult>(
-            (apiUtils) => move
-                ? apiUtils.moveEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir })
-                : apiUtils.copyEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir }),
+        const result = await executeApiRequest<RemoteDirectoryOperationResult | RemoteMoveOperationResult>(
+            (apiUtils) => {
+                if (move) {
+                    return apiUtils.moveEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir });
+                }
+
+                return apiUtils.copyEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir });
+            },
             { isBackground: true, showError: true }
         );
         if (result.success) {
             setFtpDirectory((current) => {
-                const { changes, destination } = result.data;
-                if (move && "source" in result.data && current.dir === ftpSelectionDir) {
-                    const { source } = result.data;
-                    return {
-                        ...current,
-                        content: current.content.filter(
-                            ({ name }) => !changes.some(({ path }) => path === name)
-                        ),
-                        version: source.version
-                    };
+                if ("origin" in result.data && current.dir === ftpSelectionDir) {
+                    const { entries: updatedEntries, version } = result.data.origin;
+                    return { ...current, content: updatedEntries, version };
                 }
 
                 if (current.dir === dir) {
-                    return {
-                        ...current,
-                        content: [
-                            ...current.content,
-                            ...changes.map(({ path, targetPath, type }) => ({ name: targetPath ?? path, type }))
-                        ],
-                        version: destination.version
-                    };
+                    const directory = "destination" in result.data ? result.data.destination : result.data;
+                    const { entries: updatedEntries, version } = directory;
+                    return { ...current, content: updatedEntries, version };
                 }
 
                 return current;

@@ -515,90 +515,29 @@ class FileOperationEngine(
     }
 
     private fun executeRemoteChanges(record: FileOperationRecord, token: String, request: Request): Unit {
-        val expectedTotal = record.request.getJSONArray("entries").length()
-        val changes = JSONArray()
-        record.totalBytes = expectedTotal.toLong()
-        record.result = JSONObject().put("changes", changes)
-        persist(record)
-        val call = remoteTransferClient.newCall(request.newBuilder().header("Authorization", "Bearer $token").build())
+        val call = remoteTransferClient.newCall(request.newBuilder().header("Authorization", "Bearer $token").build(), 0)
         registerCall(record.id, call)
         try {
             call.execute().use { response ->
+                val body = response.body?.string().orEmpty()
                 if (!response.isSuccessful) {
-                    throw ApiException(response.body?.string(), response.code)
+                    throw ApiException(body, response.code)
                 }
 
-                val source = response.body?.source() ?: throw IllegalStateException("Respuesta de operación vacía")
-                var completed = 0
-                var complete = false
-                while (true) {
-                    val line = source.readUtf8Line() ?: break
-                    if (line.isBlank()) {
-                        continue
-                    }
-
-                    val event = JSONObject(line)
-                    if (event.getString("event") == "error") {
-                        event.remove("event")
-                        throw ApiException(event.toString(), response.code)
-                    }
-
-                    if (event.getString("event") == "complete") {
-                        if (complete || completed != expectedTotal) {
-                            throw IllegalStateException("Finalización remota no válida")
-                        }
-
-                        if (record.operation in setOf(FileOperationRecord.OPERATION_REMOTE_MOVE, FileOperationRecord.OPERATION_REMOTE_COPY)) {
-                            val destinationVersion = event.getJSONObject("destination")
-                            if (destinationVersion.getString("dir").isEmpty() || destinationVersion.getString("version").isEmpty()) {
-                                throw IllegalStateException("Versión de destino no válida")
-                            }
-
-                            record.result?.put("destination", destinationVersion)
-                            if (record.operation == FileOperationRecord.OPERATION_REMOTE_MOVE) {
-                                val sourceVersion = event.getJSONObject("source")
-                                if (sourceVersion.getString("dir").isEmpty() || sourceVersion.getString("version").isEmpty()) {
-                                    throw IllegalStateException("Versión de origen no válida")
-                                }
-
-                                record.result?.put("source", sourceVersion)
-                            }
-                        } else {
-                            val version = event.getString("version")
-                            if (version.isEmpty()) {
-                                throw IllegalStateException("Versión remota no válida")
-                            }
-
-                            record.result?.put("version", version)
-                        }
-                        complete = true
-                        persist(record)
-                        continue
-                    }
-
-                    if (event.getString("event") != "entry" || complete) {
-                        throw IllegalStateException("Evento remoto no válido")
-                    }
-
-                    val change = event
-                    val eventCompleted = change.getInt("completed")
-                    val eventTotal = change.getInt("total")
-                    if (eventTotal != expectedTotal || eventCompleted != completed + 1) {
-                        throw IllegalStateException("Progreso remoto no válido")
-                    }
-
-                    completed = eventCompleted
-                    changes.put(change)
-                    record.bytesTransferred = completed.toLong()
-                    if (record.operation in setOf(FileOperationRecord.OPERATION_REMOTE_MOVE, FileOperationRecord.OPERATION_REMOTE_COPY)) {
-                        record.currentFileName = change.optString("targetPath").takeIf { it.isNotEmpty() }
-                            ?: change.getString("path")
-                    }
-
-                    persist(record)
-                }
-                if (!complete) {
-                    throw IllegalStateException("La operación remota terminó sin confirmar su versión")
+                record.result = if (record.operation == FileOperationRecord.OPERATION_REMOTE_MOVE) {
+                    val directories = JSONObject(body)
+                    val originVersion = response.header("Origin-Version") ?: throw IllegalStateException("Falta la versión de origen")
+                    val destinationVersion = response.header("Destination-Version")
+                        ?: throw IllegalStateException("Falta la versión de destino")
+                    JSONObject()
+                        .put("origin", JSONObject().put("entries", directories.getJSONArray("origin")).put("version", originVersion))
+                        .put(
+                            "destination",
+                            JSONObject().put("entries", directories.getJSONArray("destination")).put("version", destinationVersion)
+                        )
+                } else {
+                    val version = response.header("Data-Version") ?: throw IllegalStateException("Falta la versión del directorio")
+                    JSONObject().put("entries", JSONArray(body)).put("version", version)
                 }
             }
         } finally {

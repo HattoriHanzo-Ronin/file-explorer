@@ -20,34 +20,10 @@ export interface RemoteDirectoryOperationResult {
     version: string;
 }
 
-export interface RemoteFileChange {
-    path: string;
-    targetPath?: string;
-    type: FtpEntryType;
-    completed: number;
-    total: number;
-}
-
-/** Deleted remote entries and resulting directory version */
-export interface RemoteDeleteOperationResult {
-    changes: RemoteFileChange[];
-    version: string;
-}
-
-export interface RemoteDirectoryVersion {
-    dir: string;
-    version: string;
-}
-
-/** Copied entries and resulting destination version */
-export interface RemoteCopyOperationResult {
-    changes: RemoteFileChange[];
-    destination: RemoteDirectoryVersion;
-}
-
-/** Moved entries and resulting source and destination versions */
-export interface RemoteMoveOperationResult extends RemoteCopyOperationResult {
-    source: RemoteDirectoryVersion;
+/** Updated origin and destination directories after a move */
+export interface RemoteMoveOperationResult {
+    origin: RemoteDirectoryOperationResult;
+    destination: RemoteDirectoryOperationResult;
 }
 
 /** Persisted state and progress of a native file operation */
@@ -59,7 +35,7 @@ export interface FileOperationSnapshot {
     totalBytes: number;
     revision: number;
     error?: ApiError;
-    result?: RemoteDirectoryOperationResult | RemoteDeleteOperationResult | RemoteCopyOperationResult | RemoteMoveOperationResult;
+    result?: RemoteDirectoryOperationResult | RemoteMoveOperationResult;
     remoteDir: string;
     destinationDir: string;
     localDir: string;

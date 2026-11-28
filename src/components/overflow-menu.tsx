@@ -278,13 +278,7 @@ export default function OverflowMenu(props: OverflowMenuProps) {
                     return current;
                 }
 
-                return {
-                    ...current,
-                    content: current.content.filter(
-                        ({ name }) => !result.data.changes.some(({ path }) => path === name)
-                    ),
-                    version: result.data.version
-                };
+                return { ...current, content: result.data.entries, version: result.data.version };
             });
         }
     }

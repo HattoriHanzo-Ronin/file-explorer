@@ -14,8 +14,6 @@ import type {
     FileOperationSelection,
     FileOperationSnapshot,
     UploadOperationRequest,
-    RemoteCopyOperationResult,
-    RemoteDeleteOperationResult,
     RemoteDirectoryOperationResult,
     RemoteMoveOperationResult
 } from "../../types/file-operations";
@@ -191,7 +189,7 @@ export default class RemoteFileManager {
      * @param request.entries Entries to delete
      * @returns Remote operation response
      */
-    async delete(request: DeleteEntriesRequest): Promise<ApiResponse<RemoteDeleteOperationResult>> {
+    async delete(request: DeleteEntriesRequest): Promise<ApiResponse<RemoteDirectoryOperationResult>> {
         const { dir, entries } = request;
         const accessToken = await this.prepareOperation();
         if (!accessToken.success) {
@@ -242,7 +240,7 @@ export default class RemoteFileManager {
      * @param request.destination Destination directory
      * @returns Remote operation response
      */
-    async copy(request: CopyEntriesRequest): Promise<ApiResponse<RemoteCopyOperationResult>> {
+    async copy(request: CopyEntriesRequest): Promise<ApiResponse<RemoteDirectoryOperationResult>> {
         return this.copyMove(request, "REMOTE_COPY");
     }
 
@@ -300,11 +298,11 @@ export default class RemoteFileManager {
     }
 
     private copyMove(request: MoveEntriesRequest, operation: "REMOTE_MOVE"): Promise<ApiResponse<RemoteMoveOperationResult>>;
-    private copyMove(request: CopyEntriesRequest, operation: "REMOTE_COPY"): Promise<ApiResponse<RemoteCopyOperationResult>>;
+    private copyMove(request: CopyEntriesRequest, operation: "REMOTE_COPY"): Promise<ApiResponse<RemoteDirectoryOperationResult>>;
     private async copyMove(
         request: MoveEntriesRequest,
         operation: "REMOTE_MOVE" | "REMOTE_COPY"
-    ): Promise<ApiResponse<RemoteMoveOperationResult | RemoteCopyOperationResult>> {
+    ): Promise<ApiResponse<RemoteMoveOperationResult | RemoteDirectoryOperationResult>> {
         const { destination, dir, entries } = request;
         const accessToken = await this.prepareOperation();
         if (!accessToken.success) {
@@ -472,42 +470,32 @@ export default class RemoteFileManager {
         return { success: false, error: { code: "FILE_OPERATION_FAILED", message: "" } };
     }
 
-    private getRemoteDeleteResult(operation: FileOperationSnapshot): RemoteDeleteOperationResult | undefined {
+    private getRemoteDeleteResult(operation: FileOperationSnapshot): RemoteDirectoryOperationResult | undefined {
         const { operation: operationType, result } = operation;
         if (operationType !== "REMOTE_DELETE" || !result) {
             return undefined;
         }
 
-        return "changes" in result && "version" in result ? result : undefined;
+        return "entries" in result && "version" in result ? result : undefined;
     }
 
     private getRemoteCopyMoveResult(
         operation: FileOperationSnapshot
-    ): RemoteMoveOperationResult | RemoteCopyOperationResult | undefined {
+    ): RemoteMoveOperationResult | RemoteDirectoryOperationResult | undefined {
         const { operation: operationType, result } = operation;
-        if (!["REMOTE_MOVE", "REMOTE_COPY"].includes(operationType) || !result ||
-            !("changes" in result) || !("destination" in result)) {
+        if (!result) {
             return undefined;
         }
 
-        const destination = { ...result.destination, dir: this.normalizeRemoteDir(result.destination.dir) };
-        if (operationType === "REMOTE_COPY") {
-            return { changes: result.changes, destination };
+        if (operationType === "REMOTE_COPY" && "entries" in result) {
+            return result;
         }
 
-        if (!("source" in result)) {
-            return undefined;
+        if (operationType === "REMOTE_MOVE" && "origin" in result && "destination" in result) {
+            return result;
         }
 
-        return {
-            changes: result.changes,
-            source: { ...result.source, dir: this.normalizeRemoteDir(result.source.dir) },
-            destination
-        };
-    }
-
-    private normalizeRemoteDir(dir: string): string {
-        return dir === "." ? " " : dir;
+        return undefined;
     }
 
     private async prepareOperation(): Promise<ApiResponse<string>> {
