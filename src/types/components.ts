@@ -58,7 +58,7 @@ export type DialogProps = PropsWithChildren<{
     visible: boolean;
     acceptDisabled?: boolean;
     title?: string;
-    onCancel: () => void;
+    onCancel?: () => void;
     onAccept: () => void;
 }>;
 

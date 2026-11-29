@@ -1,7 +1,6 @@
 import type { AppContextType } from "./context";
 import type { LocalDirectoryUpdate } from "./files";
-
-export type MessageDuration = "LONG" | "SHORT";
+import type { ResponseError, ValidationErrorDetail } from "./response";
 
 export type OperationAction = "copy" | "move" | "upload" | "download";
 
@@ -11,7 +10,8 @@ export type ValidationErrors<T extends object> = Partial<Record<keyof T, string[
 
 export interface MessageParams {
     message: string;
-    duration?: MessageDuration;
+    code?: ResponseError["code"];
+    details?: ValidationErrorDetail[];
 }
 
 export interface LocalDirectoryUpdatesParams {

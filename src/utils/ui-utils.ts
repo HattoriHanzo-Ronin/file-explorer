@@ -1,4 +1,4 @@
-import { ToastAndroid } from "react-native";
+import { AppState, ToastAndroid } from "react-native";
 import type { LocalDirectoryUpdatesParams, MessageParams, ValidationErrors } from "../types/ui";
 import type { ValidationErrorDetail } from "../types/response";
 import type { FileOperationSnapshot } from "../types/file-operations";
@@ -10,6 +10,18 @@ import { FILE_OPERATION_COMPLETED_MESSAGES, FILE_OPERATION_NOTIFICATION_TEXTS } 
  * @author HattoriHanzo-Ronin
  */
 export default class UiUtils {
+    private static MESSAGE_LISTENER: ((message: MessageParams) => void) | null = null;
+
+    /** Registers the listener for application messages */
+    static addMessageListener(listener: (message: MessageParams) => void): () => void {
+        UiUtils.MESSAGE_LISTENER = listener;
+        return () => {
+            if (UiUtils.MESSAGE_LISTENER === listener) {
+                UiUtils.MESSAGE_LISTENER = null;
+            }
+        };
+    }
+
     /** Returns a listener for foreground operation messages */
     static createFileOperationMessageListener(): (operation: FileOperationSnapshot) => void {
         const operations = new Map<string, { revision: number; started: boolean; finished: boolean }>();
@@ -21,7 +33,7 @@ export default class UiUtils {
 
             const active = ["PENDING", "RUNNING"].includes(status);
             if (active && !previous?.started) {
-                UiUtils.showMessage({ message: FILE_OPERATION_NOTIFICATION_TEXTS.running, duration: "SHORT" });
+                UiUtils.showNotice(FILE_OPERATION_NOTIFICATION_TEXTS.running);
             }
 
             UiUtils.showOperationResult({ error, operation, status });
@@ -49,11 +61,30 @@ export default class UiUtils {
      * Displays a message
      *
      * @param params.message Message
-     * @param params.duration Display duration
+     * @param params.code Error code, when present
+     * @param params.details Additional error details
      */
     static showMessage(params: MessageParams): void {
-        const { message, duration = "LONG" } = params;
-        ToastAndroid.show(message, duration === "LONG" ? ToastAndroid.LONG : ToastAndroid.SHORT);
+        if (AppState.currentState === "active" && params.code !== "INVALID_TOKEN") {
+            UiUtils.MESSAGE_LISTENER?.(params);
+        }
+    }
+
+    /** Displays a short informational notice while the app is active */
+    static showNotice(message: string): void {
+        if (AppState.currentState === "active") {
+            ToastAndroid.show(message, ToastAndroid.SHORT);
+        }
+    }
+
+    /** Formats a message and its details as separate sentences */
+    static formatMessage(params: MessageParams): string {
+        const { message, details = [] } = params;
+        return [message, ...details.map(({ message: detail }) => detail)]
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .map((part) => (part.endsWith(".") ? part : `${part}.`))
+            .join("\n");
     }
 
     /**
@@ -77,11 +108,11 @@ export default class UiUtils {
     private static showOperationResult(result: Pick<FileOperationSnapshot, "error" | "operation" | "status">): void {
         const { error, operation, status } = result;
         if (status === "COMPLETED" && !["LOCAL_MKDIR", "LOCAL_RENAME"].includes(operation)) {
-            UiUtils.showMessage({ message: FILE_OPERATION_COMPLETED_MESSAGES[operation] });
+            UiUtils.showNotice(FILE_OPERATION_COMPLETED_MESSAGES[operation]);
         }
 
         if (status === "CANCELLED") {
-            UiUtils.showMessage({ message: FILE_OPERATION_NOTIFICATION_TEXTS.cancelled });
+            UiUtils.showNotice(FILE_OPERATION_NOTIFICATION_TEXTS.cancelled);
         }
 
         if (status === "FAILED") {
@@ -99,7 +130,10 @@ export default class UiUtils {
 
         const dialogOperation = ["REMOTE_MKDIR", "REMOTE_RENAME", "LOCAL_MKDIR", "LOCAL_RENAME"].includes(operation);
         if (dialogOperation || !error?.message) {
-            UiUtils.showMessage({ message: error?.message || FILE_OPERATION_NOTIFICATION_TEXTS.failed });
+            UiUtils.showMessage({
+                message: error?.message || FILE_OPERATION_NOTIFICATION_TEXTS.failed,
+                details: error?.details
+            });
         }
     }
 }

@@ -5,7 +5,9 @@ import axios from "axios";
 import ApiUtils from "./api-utils";
 import type { Storage } from "./storage/storage";
 import UiUtils from "./ui-utils";
-import type { ApiValidationErrorDetail } from "../types/api-error";
+import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
+
+type SessionRestoreResult = { success: true } | { success: false; error?: ApiError };
 
 /**
  * Authentication manager
@@ -19,7 +21,7 @@ export default class AuthUtils {
     private setUser: (user: AuthUser | null) => void;
     private storage: Storage;
     private apiUtils: ApiUtils;
-    private restoreSessionRequest: Promise<boolean> | null = null;
+    private restoreSessionRequest: Promise<SessionRestoreResult> | null = null;
     private sessionRevision = 0;
     private sessionActive = false;
 
@@ -42,6 +44,10 @@ export default class AuthUtils {
      * @returns Validation error details or nothing
      */
     async login(credentials: LoginRequest): Promise<ApiValidationErrorDetail[] | undefined> {
+        if (this.restoreSessionRequest) {
+            await this.restoreSessionRequest;
+        }
+
         const result = await this.authenticate(() => this.apiUtils.login(credentials));
         if (!result.success) {
             const { code, details } = result.error;
@@ -60,8 +66,19 @@ export default class AuthUtils {
      * @returns Whether the session was restored
      */
     async restoreSession(requestRevision?: number): Promise<boolean> {
+        const { success } = await this.restoreSessionResult(requestRevision);
+        return success;
+    }
+
+    /**
+     * Restores the session and preserves any refresh error
+     *
+     * @param requestRevision Revision used by the failed request
+     * @returns Session restoration result
+     */
+    async restoreSessionResult(requestRevision?: number): Promise<SessionRestoreResult> {
         if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
-            return this.sessionActive;
+            return { success: this.sessionActive };
         }
 
         if (!this.restoreSessionRequest) {
@@ -99,27 +116,26 @@ export default class AuthUtils {
             return;
         }
 
-        UiUtils.showMessage({ message: result.error.message });
+        UiUtils.showMessage(result.error);
     }
 
-    /** Returns the current authentication revision */
     get revision(): number {
         return this.sessionRevision;
     }
 
-    private async restoreCurrentSession(requestRevision?: number): Promise<boolean> {
+    private async restoreCurrentSession(requestRevision?: number): Promise<SessionRestoreResult> {
         const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
         if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
-            return this.sessionActive;
+            return { success: this.sessionActive };
         }
 
         if (!refreshToken) {
             this.clearSession();
-            return false;
+            return { success: false };
         }
 
-        const { success } = await this.authenticate(() => this.apiUtils.refreshToken(refreshToken));
-        return success;
+        const result = await this.authenticate(() => this.apiUtils.refreshToken(refreshToken));
+        return result.success ? { success: true } : result;
     }
 
     /**
@@ -161,13 +177,15 @@ export default class AuthUtils {
 
         if (!success) {
             const { error } = result;
-            if (error.code === "INVALID_TOKEN") {
+            const { code } = error;
+            if (code === "INVALID_TOKEN") {
                 await this.clearStoredTokens();
                 this.clearSession();
+                return result;
             }
 
-            if (error.code !== "VALIDATION_FAILED") {
-                UiUtils.showMessage({ message: error.message });
+            if (code !== "VALIDATION_FAILED") {
+                UiUtils.showMessage(error);
             }
         }
 
@@ -176,10 +194,7 @@ export default class AuthUtils {
 
     private async clearStoredTokens(): Promise<void> {
         const { accessToken, refreshToken } = STORAGE_KEYS;
-        await Promise.all([
-            this.storage.delete(accessToken),
-            this.storage.delete(refreshToken)
-        ]);
+        await Promise.all([this.storage.delete(accessToken), this.storage.delete(refreshToken)]);
     }
 
     private clearSession(): void {

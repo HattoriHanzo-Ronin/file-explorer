@@ -27,7 +27,12 @@ test("cleans up only the files belonging to the cancelled share", async () => {
     jest.mocked(useAppContext).mockReturnValue(context as never);
     jest.mocked(useOperationContext).mockReturnValue({
         authUtils: {},
-        sharing: { addReceivedFilesListener: () => jest.fn(), getReceivedFiles: async () => [], cleanupReceivedFiles }
+        sharing: {
+            addErrorListener: () => jest.fn(),
+            addReceivedFilesListener: () => jest.fn(),
+            getReceivedFiles: async () => [],
+            cleanupReceivedFiles
+        }
     } as never);
     const view = await render(<SharedFilesReceiver onRequireLogin={jest.fn()} />);
     const firstProps = jest.mocked(OperationDestinationModal).mock.lastCall?.[0] as DestinationOperationModalProps;
@@ -52,7 +57,11 @@ test("updates the selection when shared files finish preparing", async () => {
     jest.mocked(useAppContext).mockReturnValue(context as never);
     jest.mocked(useOperationContext).mockReturnValue({
         authUtils: {},
-        sharing: { addReceivedFilesListener: () => jest.fn(), getReceivedFiles: async () => [] }
+        sharing: {
+            addErrorListener: () => jest.fn(),
+            addReceivedFilesListener: () => jest.fn(),
+            getReceivedFiles: async () => []
+        }
     } as never);
 
     const view = await render(<SharedFilesReceiver onRequireLogin={jest.fn()} />);
@@ -77,7 +86,7 @@ test("removes all files reported as failed from the pending selection", async ()
     } as never);
     jest.mocked(useOperationContext).mockReturnValue({
         authUtils: {},
-        sharing: { addReceivedFilesListener, getReceivedFiles: async () => [] }
+        sharing: { addErrorListener: () => jest.fn(), addReceivedFilesListener, getReceivedFiles: async () => [] }
     } as never);
 
     await render(<SharedFilesReceiver onRequireLogin={jest.fn()} />);
@@ -89,7 +98,6 @@ test("removes all files reported as failed from the pending selection", async ()
     const update = setSharedFiles.mock.lastCall?.[0] as (files: SharedFile[]) => SharedFile[];
     expect(update([first, second])).toEqual([]);
 });
-
 
 test("requests login only once while received files are preparing", async () => {
     const preparing: SharedFile = { id: "file", name: "file.txt", path: null, status: "PREPARING" };
@@ -106,7 +114,11 @@ test("requests login only once while received files are preparing", async () => 
     jest.mocked(useAppContext).mockReturnValue(context as never);
     jest.mocked(useOperationContext).mockReturnValue({
         authUtils: { restoreSession },
-        sharing: { addReceivedFilesListener: () => jest.fn(), getReceivedFiles: async () => [] }
+        sharing: {
+            addErrorListener: () => jest.fn(),
+            addReceivedFilesListener: () => jest.fn(),
+            getReceivedFiles: async () => []
+        }
     } as never);
 
     const first = await render(<SharedFilesReceiver onRequireLogin={requireLogin} />);

@@ -6,7 +6,6 @@ import android.net.Uri
 import android.provider.OpenableColumns
 import android.util.Log
 import android.webkit.MimeTypeMap
-import android.widget.Toast
 import androidx.core.content.FileProvider
 import com.facebook.react.bridge.ActivityEventListener
 import com.facebook.react.bridge.Arguments
@@ -151,8 +150,9 @@ class SharingModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
                 prepareReceivedFiles(intent)
             } catch (error: Exception) {
                 Log.e("SharingModule", "Could not receive shared files", error)
-                context.runOnUiQueueThread {
-                    Toast.makeText(context, "No se pudieron recibir los archivos", Toast.LENGTH_LONG).show()
+                if (listenerCount > 0 && context.hasActiveReactInstance()) {
+                    context.getJSModule(DeviceEventManagerModule.RCTDeviceEventEmitter::class.java)
+                        .emit(ERROR_EVENT_NAME, null)
                 }
                 return@execute
             }
@@ -214,9 +214,6 @@ class SharingModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
                 runCatching { cleanup.cleanup(listOf(path)) }
                     .onFailure { Log.w("SharingModule", "Could not clean shared files", it) }
                 dispatchReceivedFiles(files.map { it.copy(status = STATUS_ERROR) })
-                context.runOnUiQueueThread {
-                    Toast.makeText(context, "No se pudieron recibir los archivos", Toast.LENGTH_LONG).show()
-                }
             } finally {
                 runCatching { cleanup.finishPreparation(first.shareId) }
                     .onFailure { Log.w("SharingModule", "Could not finish share preparation", it) }
@@ -313,6 +310,7 @@ class SharingModule(reactContext: ReactApplicationContext) : ReactContextBaseJav
 
     private companion object {
         const val EVENT_NAME = "SharedFilesReceived"
+        const val ERROR_EVENT_NAME = "SharedFilesError"
         const val STATUS_ERROR = "ERROR"
         const val STATUS_PREPARING = "PREPARING"
         const val STATUS_READY = "READY"

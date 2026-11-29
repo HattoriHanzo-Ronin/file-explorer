@@ -16,6 +16,7 @@ import type { ValidationErrorDetail } from "../types/response";
 import { OVERFLOW_MENU } from "../styles/components/style";
 import { useTheme } from "./theme-provider";
 import { FILE_OPERATION_COMPLETED_MESSAGES } from "../constants/file-operations";
+import { UPLOAD_LOGIN_REQUIRED_MESSAGE } from "../constants/ui";
 
 function MenuItem(props: MenuItemProps) {
     const { item, itemText } = OVERFLOW_MENU;
@@ -85,9 +86,7 @@ export const RenameMenu = (props: RenameMenuProps) => {
         }
 
         setFtpDirectory((current) =>
-            current.dir === dir
-                ? { ...current, content: result.data.entries, version: result.data.version }
-                : current
+            current.dir === dir ? { ...current, content: result.data.entries, version: result.data.version } : current
         );
         return true;
     }
@@ -106,7 +105,7 @@ export const RenameMenu = (props: RenameMenuProps) => {
         }
 
         UiUtils.applyLocalDirectoryUpdates({ setLocalDirectory, updates: result.data });
-        UiUtils.showMessage({ message: FILE_OPERATION_COMPLETED_MESSAGES.LOCAL_RENAME });
+        UiUtils.showNotice(FILE_OPERATION_COMPLETED_MESSAGES.LOCAL_RENAME);
         return true;
     }
 
@@ -237,7 +236,7 @@ export default function OverflowMenu(props: OverflowMenuProps) {
     async function openUploadDestination() {
         setVisible(false);
         if (!isAuthenticated && !(await authUtils.restoreSession())) {
-            UiUtils.showMessage({ message: "Debe iniciar sesión para subir archivos" });
+            UiUtils.showNotice(UPLOAD_LOGIN_REQUIRED_MESSAGE);
             setPendingLocalUpload(true);
             navigation.navigate("ftp", { screen: "login" });
             return;

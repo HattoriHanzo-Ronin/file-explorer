@@ -6,12 +6,14 @@ import UiUtils from "../utils/ui-utils";
 import type { SharedFile } from "../types/sharing";
 import type { LocalModifyElement } from "../types/files";
 import type { SharedFilesReceiverProps } from "../types/components";
+import { UPLOAD_LOGIN_REQUIRED_MESSAGE } from "../constants/ui";
+
+const SHARE_RECEIVE_ERROR = "No se pudieron recibir los archivos";
 
 export default function SharedFilesReceiver(props: SharedFilesReceiverProps) {
     const { onRequireLogin } = props;
-    const {
-        isAuthenticated, modifyLocalFile, setModifyLocalFile, setSharedFiles, sharedFiles, sharedLoginRequested
-    } = useAppContext();
+    const { isAuthenticated, modifyLocalFile, setModifyLocalFile, setSharedFiles, sharedFiles, sharedLoginRequested } =
+        useAppContext();
     const { authUtils, sharing } = useOperationContext();
     const [visible, setVisible] = useState<boolean>(false);
     const discardedIds = useRef<Set<string>>(new Set());
@@ -20,6 +22,10 @@ export default function SharedFilesReceiver(props: SharedFilesReceiverProps) {
     const receiveFiles = useCallback(
         (receivedFiles: SharedFile[]) => {
             const failedIds = new Set(receivedFiles.filter(({ status }) => status === "ERROR").map(({ id }) => id));
+            if (failedIds.size > 0) {
+                UiUtils.showMessage({ message: SHARE_RECEIVE_ERROR });
+            }
+
             const acceptedFiles = receivedFiles.filter(({ id, path, status }) => {
                 if (failedIds.has(id)) {
                     return false;
@@ -46,10 +52,13 @@ export default function SharedFilesReceiver(props: SharedFilesReceiverProps) {
 
     useEffect(() => {
         const removeListener = sharing.addReceivedFilesListener(receiveFiles);
-        void sharing
-            .getReceivedFiles()
-            .then(receiveFiles, () => UiUtils.showMessage({ message: "No se pudieron recibir los archivos" }));
-        return removeListener;
+        const showReceiveError = () => UiUtils.showMessage({ message: SHARE_RECEIVE_ERROR });
+        const removeErrorListener = sharing.addErrorListener(showReceiveError);
+        void sharing.getReceivedFiles().then(receiveFiles, showReceiveError);
+        return () => {
+            removeListener();
+            removeErrorListener();
+        };
     }, [receiveFiles, sharing]);
 
     useEffect(() => {
@@ -85,7 +94,7 @@ export default function SharedFilesReceiver(props: SharedFilesReceiverProps) {
         sharedLoginRequested.current = true;
         void authUtils.restoreSession().then((restored) => {
             if (!restored) {
-                UiUtils.showMessage({ message: "Debe iniciar sesión para subir archivos" });
+                UiUtils.showNotice(UPLOAD_LOGIN_REQUIRED_MESSAGE);
                 onRequireLogin();
             }
         });
