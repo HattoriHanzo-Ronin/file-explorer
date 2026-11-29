@@ -3,32 +3,46 @@ import { useAppContext } from "./app-context-provider";
 import { useTheme } from "./theme-provider";
 import type { DrawerNavigationItemProps } from "../types/components";
 import { APP_STYLES } from "../styles/app/style";
-import { handleNavigationPress, openStorage } from "../utils/navigation-utils";
 
 export default function DrawerNavigationItem(props: DrawerNavigationItemProps) {
     const { navigation, root, storage } = props;
-    const context = useAppContext();
-    const { activeStorageRoot, localDirectory, pendingStorageLoad } = context;
+    const {
+        activeStorageRoot: { id: activeRootId },
+        ftpDirectory: { dir: ftpDir },
+        localDirectory: { dir: localDir },
+        pendingStorageLoad,
+        setActiveStorageRoot,
+        setFtpDirectory,
+        setLocalDirectory,
+        setModifyFtpFile,
+        setModifyLocalFile
+    } = useAppContext();
     const { mode } = useTheme();
     const app = APP_STYLES[mode];
     const isFtp = !root;
     const label = root?.name ?? "Red";
-    const active = root ? storage === "local" && activeStorageRoot.id === root.id : storage === "ftp";
+    const isCurrentRoot = root?.id === activeRootId;
+    const active = root ? storage === "local" && isCurrentRoot : storage === "ftp";
 
     function navigate() {
         if (root) {
-            pendingStorageLoad.current = active && localDirectory.dir === " " ? null : "local";
-            openStorage(context, root);
+            pendingStorageLoad.current = active && localDir === " " ? null : "local";
+            setActiveStorageRoot(root);
+            setLocalDirectory((current) =>
+                isCurrentRoot && current.dir === " " ? current : { rootPath: root.path, dir: " ", content: [] }
+            );
             navigation.navigate("local");
-            navigation.closeDrawer();
-            handleNavigationPress(context, "local");
-            return;
+        } else {
+            pendingStorageLoad.current = "ftp";
+            navigation.navigate("ftp", { screen: "login" });
         }
 
-        pendingStorageLoad.current = "ftp";
-        navigation.navigate("ftp", { screen: "login" });
         navigation.closeDrawer();
-        handleNavigationPress(context, "ftp");
+        setModifyFtpFile([]);
+        setModifyLocalFile([]);
+        if (root && ftpDir !== " ") {
+            setFtpDirectory({ dir: " ", content: [], version: "" });
+        }
     }
 
     return (
