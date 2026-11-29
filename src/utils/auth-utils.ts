@@ -8,6 +8,7 @@ import UiUtils from "./ui-utils";
 import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
 
 type SessionRestoreResult = { success: true } | { success: false; error?: ApiError };
+type LoginResult = { success: true } | { success: false; details?: ApiValidationErrorDetail[] };
 
 /**
  * Authentication manager
@@ -41,9 +42,9 @@ export default class AuthUtils {
      * Authenticates a user with credentials
      *
      * @param credentials Login credentials
-     * @returns Validation error details or nothing
+     * @returns Login outcome and any field validation errors
      */
-    async login(credentials: LoginRequest): Promise<ApiValidationErrorDetail[] | undefined> {
+    async login(credentials: LoginRequest): Promise<LoginResult> {
         if (this.restoreSessionRequest) {
             await this.restoreSessionRequest;
         }
@@ -51,12 +52,10 @@ export default class AuthUtils {
         const result = await this.authenticate(() => this.apiUtils.login(credentials));
         if (!result.success) {
             const { code, details } = result.error;
-            if (code === "VALIDATION_FAILED" && details) {
-                return details;
-            }
+            return { success: false, details: code === "VALIDATION_FAILED" ? details : undefined };
         }
 
-        return undefined;
+        return { success: true };
     }
 
     /**

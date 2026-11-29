@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { ActivityIndicator, Pressable, Text, TextInput, View } from "react-native";
@@ -16,8 +16,8 @@ function getValidationMessage(details: ApiValidationErrorDetail[] | undefined, f
 }
 
 export default function Login() {
-    const { isAuthenticated, isLoading } = useAppContext();
-    const { authUtils, loadingUtils } = useOperationContext();
+    const { isAuthenticated } = useAppContext();
+    const { authUtils } = useOperationContext();
     const { mode, theme } = useTheme();
     const common = COMMON_STYLES[mode];
     const login = LOGIN_STYLES[mode];
@@ -27,22 +27,48 @@ export default function Login() {
     const [usernameError, setUsernameError] = useState<string>("");
     const [passwordError, setPasswordError] = useState<string>("");
     const [showPassword, setShowPassword] = useState<boolean>(false);
+    const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
+    const [canRetrySession, setCanRetrySession] = useState<boolean>(false);
+    const [canOpenFiles, setCanOpenFiles] = useState<boolean>(false);
+    const submitting = useRef<boolean>(false);
+    const restoreSession = useCallback(async () => {
+        setCanRetrySession(false);
+        const result = await authUtils.restoreSessionResult();
+        setCanOpenFiles(result.success);
+        setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
+    }, [authUtils]);
 
     async function handleLogin() {
-        const validationDetails = await loadingUtils.run(() => authUtils.login({ username, password }));
-        setUsernameError(getValidationMessage(validationDetails, "username"));
-        setPasswordError(getValidationMessage(validationDetails, "password"));
+        if (submitting.current) {
+            return;
+        }
+
+        submitting.current = true;
+        setIsSubmitting(true);
+        try {
+            const result = await authUtils.login({ username, password });
+            const details = result.success ? undefined : result.details;
+            if (result.success) {
+                setCanOpenFiles(true);
+            }
+
+            setUsernameError(getValidationMessage(details, "username"));
+            setPasswordError(getValidationMessage(details, "password"));
+        } finally {
+            submitting.current = false;
+            setIsSubmitting(false);
+        }
     }
 
     useEffect(() => {
-        void authUtils.restoreSession();
-    }, [authUtils]);
+        void restoreSession();
+    }, [restoreSession]);
 
     useEffect(() => {
-        if (isAuthenticated && !isLoading) {
+        if (isAuthenticated && canOpenFiles && !isSubmitting) {
             navigation.replace("files");
         }
-    }, [isAuthenticated, isLoading, navigation]);
+    }, [canOpenFiles, isAuthenticated, isSubmitting, navigation]);
 
     return (
         <View style={common.root}>
@@ -75,13 +101,18 @@ export default function Login() {
                     </Pressable>
                 </View>
                 {passwordError ? <Text style={login.error}>{passwordError}</Text> : null}
-                <Pressable disabled={isLoading} style={login.submitButton} onPress={() => void handleLogin()}>
-                    {isLoading ? (
+                <Pressable disabled={isSubmitting} style={login.submitButton} onPress={() => void handleLogin()}>
+                    {isSubmitting ? (
                         <ActivityIndicator color={theme.text} />
                     ) : (
                         <Text style={login.submitText}>Iniciar sesión</Text>
                     )}
                 </Pressable>
+                {canRetrySession && (
+                    <Pressable disabled={isSubmitting} style={login.submitButton} onPress={() => void restoreSession()}>
+                        <Text style={login.submitText}>Reintentar sesión guardada</Text>
+                    </Pressable>
+                )}
             </View>
         </View>
     );

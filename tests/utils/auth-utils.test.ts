@@ -46,7 +46,7 @@ describe("AuthUtils", () => {
     it("persists tokens and authenticates after a successful login", async () => {
         const { apiUtils, authUtils, setIsAuthenticated, setUser, storage } = createAuthUtils();
         apiUtils.login.mockResolvedValue({ success: true, data: RESPONSE });
-        await expect(authUtils.login({ username: "ronin", password: "secret" })).resolves.toBeUndefined();
+        await expect(authUtils.login({ username: "ronin", password: "secret" })).resolves.toEqual({ success: true });
         expect(storage.set).toHaveBeenCalledWith({ key: STORAGE_KEYS.accessToken, payload: "access" });
         expect(storage.set).toHaveBeenCalledWith({
             key: STORAGE_KEYS.refreshToken,
@@ -63,7 +63,10 @@ describe("AuthUtils", () => {
             success: false,
             error: { code: "VALIDATION_FAILED", message: "", details }
         });
-        await expect(authUtils.login({ username: "ronin", password: "secret" })).resolves.toEqual(details);
+        await expect(authUtils.login({ username: "ronin", password: "secret" })).resolves.toEqual({
+            success: false,
+            details
+        });
         expect(UiUtils.showMessage).not.toHaveBeenCalled();
     });
 
@@ -74,7 +77,7 @@ describe("AuthUtils", () => {
             success: false,
             error: { code: "VALIDATION_FAILED", message: "", details: [] }
         });
-        await expect(authUtils.login(credentials)).resolves.toEqual([]);
+        await expect(authUtils.login(credentials)).resolves.toEqual({ success: false, details: [] });
         expect(apiUtils.login).toHaveBeenCalledWith(credentials);
     });
 
