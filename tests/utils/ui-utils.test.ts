@@ -1,5 +1,6 @@
 import UiUtils from "../../src/utils/ui-utils";
 import type { FileOperationSnapshot } from "../../src/types/file-operations";
+import type { FileSystemEntry } from "../../src/types/files";
 import { AppState, ToastAndroid } from "react-native";
 
 function operation(overrides: Partial<FileOperationSnapshot>): FileOperationSnapshot {
@@ -16,6 +17,19 @@ function operation(overrides: Partial<FileOperationSnapshot>): FileOperationSnap
         ...overrides
     };
 }
+
+test("applies completed operation results only to the matching storage and directory", () => {
+    const setLocalDirectory = jest.fn();
+    const entries = [{ name: "new.txt" }] as FileSystemEntry[];
+    UiUtils.applyLocalDirectoryUpdates({ setLocalDirectory, updates: [{ path: "/storage/docs", entries }] });
+    const update = setLocalDirectory.mock.calls[0][0];
+    const current = { rootPath: "/storage", dir: "docs", content: [] };
+    const otherStorage = { rootPath: "/sdcard", dir: "docs", content: [] };
+    const otherDirectory = { rootPath: "/storage", dir: "other", content: [] };
+    expect(update(current)).toEqual({ ...current, content: entries });
+    expect(update(otherStorage)).toBe(otherStorage);
+    expect(update(otherDirectory)).toBe(otherDirectory);
+});
 
 describe("foreground operation messages", () => {
     afterEach(() => jest.restoreAllMocks());
