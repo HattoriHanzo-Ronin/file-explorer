@@ -24,6 +24,7 @@
 * Declare each variable with its own `const` or `let`; do not group multiple declarations in one statement
 * Name constants and static class properties in uppercase with words separated by underscores, including reusable regular expressions
 * Declare module constants at the beginning of the file, after imports and before any class or function. Separate imports and constants with a blank line, and separate semantic groups from each other
+* In React component modules, declare constants first, then module-level helper functions and hooks, then components. Place the main component declaration last, after any supporting components
 * Keep constants and destructuring in the narrowest possible scope. Global or potentially global constants, including environment variables, belong in configuration; constants that only belong to a class must be private static properties of that class
 * Declare a schema regular expression inline when it is used only once; make it a local constant only when it is reused within the same schema
 * Do not add unnecessary line breaks or split strings and expressions solely for style when they remain readable and do not clearly exceed the horizontal limit
