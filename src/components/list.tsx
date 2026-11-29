@@ -44,68 +44,6 @@ const MAX_TAP_DISTANCE = 10;
 const DEFAULT_THUMBNAIL: ThumbnailState = { isLoading: false, source: null };
 const LOADING_THUMBNAIL: ThumbnailState = { isLoading: true, source: null };
 
-function ContentCard(props: ContentCardProps) {
-    const { selected: contentCardSelected, listText, text } = CONTENT_CARD;
-    const { content, doubleTapAction, longPressAction, oneTapAction, selected, storage, viewMode } = props;
-    const { theme } = useTheme();
-    const tap = useTapGesture({
-        maxDistance: MAX_TAP_DISTANCE,
-        numberOfTaps: 1,
-        onActivate: oneTapAction,
-        runOnJS: true
-    });
-    const doubleTap = useTapGesture({
-        maxDistance: MAX_TAP_DISTANCE,
-        numberOfTaps: 2,
-        onActivate: doubleTapAction,
-        runOnJS: true
-    });
-    const longPress = useLongPressGesture({
-        maxDistance: MAX_TAP_DISTANCE,
-        minDuration: 200,
-        onActivate: longPressAction,
-        runOnJS: true
-    });
-    const gestures = useExclusiveGestures(doubleTap, tap, longPress);
-
-    return (
-        <GestureDetector gesture={gestures}>
-            <View style={[getContentCardStyle(viewMode), selected && contentCardSelected]}>
-                <ContentThumbnail content={content} storage={storage} viewMode={viewMode} />
-                <Text
-                    numberOfLines={viewMode === "LIST" ? 2 : 3}
-                    style={[viewMode === "LIST" ? listText : text, { color: theme.text }]}
-                >
-                    {content.name}
-                </Text>
-            </View>
-        </GestureDetector>
-    );
-}
-
-const ContentThumbnail = memo(function Thumbnail(props: ContentThumbnailProps) {
-    const { content, storage, viewMode } = props;
-    const { theme } = useTheme();
-    const fileType = content.type.toLocaleLowerCase() === "file" ? FileUtils.getTypeFile(content.name) : "dir";
-    const { handleError, imageSource, isLoading } = useContentThumbnail(content, storage, fileType);
-    const { icon, thumbnail } = getThumbnailStyles(viewMode);
-
-    return (
-        <View style={thumbnail}>
-            {isLoading ? (
-                <ActivityIndicator color={theme.accent} size="large" />
-            ) : (
-                <Image resizeMode="cover" style={icon} source={imageSource} onError={() => void handleError()} />
-            )}
-            {!isLoading && fileType === "video" && (
-                <View pointerEvents="none" style={CONTENT_CARD.videoOverlay}>
-                    <Ionicons name="play" size={20} color="white" />
-                </View>
-            )}
-        </View>
-    );
-});
-
 function useContentThumbnail(content: FileContent, storage: "local" | "ftp", fileType: keyof FileIcons) {
     const { ftpDirectory } = useAppContext();
     const { executeApiRequest, thumbnailGenerator } = useOperationContext();
@@ -223,9 +161,106 @@ function getThumbnailMode(
     return storage === "ftp" && supportsFtp ? "FTP" : null;
 }
 
+function getColumnCount(viewMode: ListViewMode): number {
+    if (viewMode === "LIST") {
+        return 2;
+    }
+
+    return viewMode === "SMALL_ICONS" ? 4 : 3;
+}
+
+function getContentCardStyle(viewMode: ListViewMode) {
+    const { list, small, large } = CONTENT_CARD;
+    if (viewMode === "LIST") {
+        return list;
+    }
+
+    return viewMode === "SMALL_ICONS" ? small : large;
+}
+
+function getThumbnailStyles(viewMode: ListViewMode) {
+    const { iconList, thumbnailList, iconSmall, thumbnailSmall, iconLarge, thumbnailLarge } = CONTENT_CARD;
+    if (viewMode === "LIST") {
+        return { icon: iconList, thumbnail: thumbnailList };
+    }
+
+    return viewMode === "SMALL_ICONS"
+        ? { icon: iconSmall, thumbnail: thumbnailSmall }
+        : { icon: iconLarge, thumbnail: thumbnailLarge };
+}
+
+function ContentCard(props: ContentCardProps) {
+    const { selected: contentCardSelected, listText, text } = CONTENT_CARD;
+    const { content, doubleTapAction, longPressAction, oneTapAction, selected, storage, viewMode } = props;
+    const { theme } = useTheme();
+    const tap = useTapGesture({
+        maxDistance: MAX_TAP_DISTANCE,
+        numberOfTaps: 1,
+        onActivate: oneTapAction,
+        runOnJS: true
+    });
+    const doubleTap = useTapGesture({
+        maxDistance: MAX_TAP_DISTANCE,
+        numberOfTaps: 2,
+        onActivate: doubleTapAction,
+        runOnJS: true
+    });
+    const longPress = useLongPressGesture({
+        maxDistance: MAX_TAP_DISTANCE,
+        minDuration: 200,
+        onActivate: longPressAction,
+        runOnJS: true
+    });
+    const gestures = useExclusiveGestures(doubleTap, tap, longPress);
+
+    return (
+        <GestureDetector gesture={gestures}>
+            <View style={[getContentCardStyle(viewMode), selected && contentCardSelected]}>
+                <ContentThumbnail content={content} storage={storage} viewMode={viewMode} />
+                <Text
+                    numberOfLines={viewMode === "LIST" ? 2 : 3}
+                    style={[viewMode === "LIST" ? listText : text, { color: theme.text }]}
+                >
+                    {content.name}
+                </Text>
+            </View>
+        </GestureDetector>
+    );
+}
+
+const ContentThumbnail = memo(function Thumbnail(props: ContentThumbnailProps) {
+    const { content, storage, viewMode } = props;
+    const { theme } = useTheme();
+    const fileType = content.type.toLocaleLowerCase() === "file" ? FileUtils.getTypeFile(content.name) : "dir";
+    const { handleError, imageSource, isLoading } = useContentThumbnail(content, storage, fileType);
+    const { icon, thumbnail } = getThumbnailStyles(viewMode);
+
+    return (
+        <View style={thumbnail}>
+            {isLoading ? (
+                <ActivityIndicator color={theme.accent} size="large" />
+            ) : (
+                <Image resizeMode="cover" style={icon} source={imageSource} onError={() => void handleError()} />
+            )}
+            {!isLoading && fileType === "video" && (
+                <View pointerEvents="none" style={CONTENT_CARD.videoOverlay}>
+                    <Ionicons name="play" size={20} color="white" />
+                </View>
+            )}
+        </View>
+    );
+});
+
 export default function List<T extends FileContent>(props: ListProps<T>) {
     const {
-        toolbar, selectAll: fileListSelectAll, selectAllText, selectAllIcon, viewActions, viewButton, activeViewButton, content
+        toolbar,
+        selectAll: fileListSelectAll,
+        selectAllText,
+        selectAllIcon,
+        viewActions,
+        viewButton,
+        activeViewButton,
+        content
     } = FILE_LIST;
     const { dirContent, doubleTapAction, longPressAction, oneTapAction, selectAll, storage } = props;
     const { theme } = useTheme();
@@ -243,19 +278,9 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
                     <Pressable style={fileListSelectAll} onPress={() => selectAll(!allSelected)}>
                         <Text style={[selectAllText, { color: theme.text }]}>Seleccionar todo</Text>
                         {allSelected ? (
-                            <Ionicons
-                                style={selectAllIcon}
-                                name="checkbox-outline"
-                                color={theme.text}
-                                size={20}
-                            />
+                            <Ionicons style={selectAllIcon} name="checkbox-outline" color={theme.text} size={20} />
                         ) : (
-                            <Ionicons
-                                style={selectAllIcon}
-                                name="square-outline"
-                                color={theme.text}
-                                size={20}
-                            />
+                            <Ionicons style={selectAllIcon} name="square-outline" color={theme.text} size={20} />
                         )}
                     </Pressable>
                 )}
@@ -313,32 +338,4 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
             />
         </>
     );
-}
-
-function getColumnCount(viewMode: ListViewMode): number {
-    if (viewMode === "LIST") {
-        return 2;
-    }
-
-    return viewMode === "SMALL_ICONS" ? 4 : 3;
-}
-
-function getContentCardStyle(viewMode: ListViewMode) {
-    const { list, small, large } = CONTENT_CARD;
-    if (viewMode === "LIST") {
-        return list;
-    }
-
-    return viewMode === "SMALL_ICONS" ? small : large;
-}
-
-function getThumbnailStyles(viewMode: ListViewMode) {
-    const { iconList, thumbnailList, iconSmall, thumbnailSmall, iconLarge, thumbnailLarge } = CONTENT_CARD;
-    if (viewMode === "LIST") {
-        return { icon: iconList, thumbnail: thumbnailList };
-    }
-
-    return viewMode === "SMALL_ICONS"
-        ? { icon: iconSmall, thumbnail: thumbnailSmall }
-        : { icon: iconLarge, thumbnail: thumbnailLarge };
 }
