@@ -133,14 +133,6 @@ const AppBreadcrumb = (props: { storage: StorageType }) => {
     return <Breadcrumb dir={currentDir} onNavigate={navigateTo} />;
 };
 
-export default function App() {
-    return (
-        <AppContextProvider>
-            <ThemedApp />
-        </AppContextProvider>
-    );
-}
-
 function ThemedApp() {
     const { mode, theme } = useTheme();
     const app = APP_STYLES[mode];
@@ -180,5 +172,13 @@ function ThemedApp() {
                 </NavigationContainer>
             </View>
         </GestureHandlerRootView>
+    );
+}
+
+export default function App() {
+    return (
+        <AppContextProvider>
+            <ThemedApp />
+        </AppContextProvider>
     );
 }

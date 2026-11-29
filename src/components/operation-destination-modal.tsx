@@ -24,8 +24,35 @@ const ACTION_LABELS: Record<DestinationOperationModalProps["action"], string> = 
     upload: "Subir"
 };
 
+function isRemoteDestination(action: DestinationOperationModalProps["action"], ftpEntryCount: number): boolean {
+    if (action === "upload") {
+        return true;
+    }
+
+    return (action === "move" || action === "copy") && ftpEntryCount > 0;
+}
+
+function getDirectories(entries: FtpEntry[] | FileSystemEntry[], remote: boolean): string[] {
+    return entries
+        .filter((entry) => {
+            if (remote) {
+                return "type" in entry && entry.type === "DIR";
+            }
+
+            return "isDirectory" in entry && entry.isDirectory();
+        })
+        .map(({ name }) => name);
+}
+
 function DestinationStoragePicker(props: DestinationStoragePickerProps) {
-    const { label, storage, storageText, roots: operationDestinationRoots, root: operationDestinationRoot, rootText } = OPERATION_DESTINATION;
+    const {
+        label,
+        storage,
+        storageText,
+        roots: operationDestinationRoots,
+        root: operationDestinationRoot,
+        rootText
+    } = OPERATION_DESTINATION;
     const { onSelectRoot, onToggleRoots, remoteDestination, root, roots, showRoots } = props;
     const { theme } = useTheme();
 
@@ -42,9 +69,7 @@ function DestinationStoragePicker(props: DestinationStoragePickerProps) {
                     color={theme.text}
                     size={18}
                 />
-                <Text style={[storageText, { color: theme.text }]}>
-                    {remoteDestination ? "Red" : root.name}
-                </Text>
+                <Text style={[storageText, { color: theme.text }]}>{remoteDestination ? "Red" : root.name}</Text>
                 {!remoteDestination && <Ionicons name="chevron-down" color={theme.text} size={18} />}
             </Pressable>
             {showRoots && (
@@ -76,18 +101,11 @@ function DestinationDirectoryList(props: DestinationDirectoryListProps) {
                     <Pressable style={directory} onPress={onNavigateToParent}>
                         <Ionicons name="arrow-up-outline" color={theme.textMuted} size={18} />
                         <Text style={[directoryText, { color: theme.text }]}>
-                            ..{" "}
-                            <Text style={[parentDirectoryText, { color: theme.textMuted }]}>
-                                (Carpeta anterior)
-                            </Text>
+                            .. <Text style={[parentDirectoryText, { color: theme.textMuted }]}>(Carpeta anterior)</Text>
                         </Text>
                     </Pressable>
                     {directories.map((name) => (
-                        <Pressable
-                            key={name}
-                            style={directory}
-                            onPress={() => onOpenDirectory(name)}
-                        >
+                        <Pressable key={name} style={directory} onPress={() => onOpenDirectory(name)}>
                             <Ionicons name="folder-outline" color={theme.textMuted} size={18} />
                             <Text style={[directoryText, { color: theme.text }]}>{name}</Text>
                             <Ionicons name="chevron-forward" color={theme.textMuted} size={18} />
@@ -99,38 +117,23 @@ function DestinationDirectoryList(props: DestinationDirectoryListProps) {
     );
 }
 
-function isRemoteDestination(action: DestinationOperationModalProps["action"], ftpEntryCount: number): boolean {
-    if (action === "upload") {
-        return true;
-    }
-
-    return (action === "move" || action === "copy") && ftpEntryCount > 0;
-}
-
-function getDirectories(entries: FtpEntry[] | FileSystemEntry[], remote: boolean): string[] {
-    return entries.filter((entry) => {
-        if (remote) {
-            return "type" in entry && entry.type === "DIR";
-        }
-
-        return "isDirectory" in entry && entry.isDirectory();
-    }).map(({ name }) => name);
-}
-
 export default function OperationDestinationModal(props: DestinationOperationModalProps) {
     const {
-        backdrop, container, titleRow, title, pathRow, footer, create, createText, actions,
-        cancel: operationDestinationCancel, cancelText, accept, acceptText: operationDestinationAcceptText
+        backdrop,
+        container,
+        titleRow,
+        title,
+        pathRow,
+        footer,
+        create,
+        createText,
+        actions,
+        cancel: operationDestinationCancel,
+        cancelText,
+        accept,
+        acceptText: operationDestinationAcceptText
     } = OPERATION_DESTINATION;
-    const {
-        acceptDisabled = false,
-        acceptText,
-        action,
-        onCancel,
-        onClose,
-        selectedCount,
-        visible
-    } = props;
+    const { acceptDisabled = false, acceptText, action, onCancel, onClose, selectedCount, visible } = props;
     const {
         externalRoots,
         ftpSelectionDir,
@@ -243,12 +246,13 @@ export default function OperationDestinationModal(props: DestinationOperationMod
 
     async function download(destination: string) {
         const result = await executeApiRequest(
-            (apiUtils) => apiUtils.download({
-                items: [...modifyFtpFile],
-                remoteDir: ftpSelectionDir,
-                localRoot: root.path,
-                localDir: dir
-            }),
+            (apiUtils) =>
+                apiUtils.download({
+                    items: [...modifyFtpFile],
+                    remoteDir: ftpSelectionDir,
+                    localRoot: root.path,
+                    localDir: dir
+                }),
             { isBackground: true, showError: true }
         );
         if (result.success) {
@@ -373,12 +377,7 @@ export default function OperationDestinationModal(props: DestinationOperationMod
     return (
         <Modal animationType="fade" transparent visible={visible} onRequestClose={cancel}>
             <View style={backdrop}>
-                <View
-                    style={[
-                        container,
-                        { backgroundColor: theme.surface, borderColor: theme.border }
-                    ]}
-                >
+                <View style={[container, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     <View style={titleRow}>
                         <Text style={[title, { color: theme.text }]}>
                             {actionLabel} {operationSelectedCount}{" "}

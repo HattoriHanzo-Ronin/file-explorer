@@ -29,6 +29,10 @@ import { useAppStateContext } from "./app-context-provider";
 const OperationContext = createContext<OperationContextType>({} as OperationContextType);
 const SOCKET_SESSION_REFRESH_INTERVAL = 600000;
 
+function isListViewMode(value: unknown): value is ListViewMode {
+    return value === "LIST" || value === "SMALL_ICONS" || value === "LARGE_ICONS";
+}
+
 export const useOperationContext = () => useContext(OperationContext);
 
 export default function OperationProvider(props: PropsWithChildren) {
@@ -310,8 +314,4 @@ export default function OperationProvider(props: PropsWithChildren) {
             />
         </OperationContext.Provider>
     );
-}
-
-function isListViewMode(value: unknown): value is ListViewMode {
-    return value === "LIST" || value === "SMALL_ICONS" || value === "LARGE_ICONS";
 }

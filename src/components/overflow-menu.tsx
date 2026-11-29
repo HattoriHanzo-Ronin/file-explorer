@@ -18,6 +18,28 @@ import { useTheme } from "./theme-provider";
 import { FILE_OPERATION_COMPLETED_MESSAGES } from "../constants/file-operations";
 import { UPLOAD_LOGIN_REQUIRED_MESSAGE } from "../constants/ui";
 
+function getMenuVisibility(
+    storage: "local" | "ftp",
+    localSelectionCount: number,
+    ftpSelectionCount: number,
+    canShare: boolean
+) {
+    const hasLocalSelection = localSelectionCount > 0;
+    const hasFtpSelection = ftpSelectionCount > 0;
+    const hasSelection = hasLocalSelection || hasFtpSelection;
+    const activeSelectionCount = storage === "local" ? localSelectionCount : ftpSelectionCount;
+    return {
+        showUpload: hasLocalSelection && !hasFtpSelection,
+        showShare: storage === "local" && canShare,
+        showDownload: hasFtpSelection && !hasLocalSelection,
+        showCopy: activeSelectionCount > 0,
+        showMove: activeSelectionCount > 0,
+        showMakeDir: !hasSelection,
+        showRename: activeSelectionCount === 1,
+        showRemove: activeSelectionCount > 0
+    };
+}
+
 function MenuItem(props: MenuItemProps) {
     const { item, itemText } = OVERFLOW_MENU;
     const { onPress, title } = props;
@@ -179,27 +201,6 @@ export const RenameMenu = (props: RenameMenuProps) => {
         </>
     );
 };
-function getMenuVisibility(
-    storage: "local" | "ftp",
-    localSelectionCount: number,
-    ftpSelectionCount: number,
-    canShare: boolean
-) {
-    const hasLocalSelection = localSelectionCount > 0;
-    const hasFtpSelection = ftpSelectionCount > 0;
-    const hasSelection = hasLocalSelection || hasFtpSelection;
-    const activeSelectionCount = storage === "local" ? localSelectionCount : ftpSelectionCount;
-    return {
-        showUpload: hasLocalSelection && !hasFtpSelection,
-        showShare: storage === "local" && canShare,
-        showDownload: hasFtpSelection && !hasLocalSelection,
-        showCopy: activeSelectionCount > 0,
-        showMove: activeSelectionCount > 0,
-        showMakeDir: !hasSelection,
-        showRename: activeSelectionCount === 1,
-        showRemove: activeSelectionCount > 0
-    };
-}
 
 export default function OverflowMenu(props: OverflowMenuProps) {
     const { backdrop, container } = OVERFLOW_MENU;
