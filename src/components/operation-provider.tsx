@@ -8,7 +8,7 @@ import type { ApiRequestOptions, ApiResponse } from "../types/api-response";
 import type { OperationContextType } from "../types/context";
 import type { StorageRoot } from "../types/files";
 import type { LocalRequestOptions, LocalResponse } from "../types/local-response";
-import type { ListViewMode } from "../types/ui";
+import type { ListViewMode, MessageParams } from "../types/ui";
 import type { SocketNotification } from "../types/socket-session";
 import ApiUtils from "../utils/api-utils";
 import AuthUtils from "../utils/auth-utils";
@@ -23,6 +23,7 @@ import DatabaseStorage from "../utils/storage/impl/database-storage";
 import NativeThumbnailGenerator from "../utils/thumbnails/impl/native-thumbnail-generator";
 import NativeSharing from "../utils/sharing/impl/native-sharing";
 import UiUtils from "../utils/ui-utils";
+import AppDialog from "./dialog";
 import { useAppStateContext } from "./app-context-provider";
 
 const OperationContext = createContext<OperationContextType>({} as OperationContextType);
@@ -56,6 +57,7 @@ export default function OperationProvider(props: PropsWithChildren) {
     } = useAppStateContext();
     const [isInitialized, setIsInitialized] = useState<boolean>(false);
     const [isFtpSocketActive, setFtpSocketActive] = useState<boolean>(false);
+    const [message, setMessage] = useState<MessageParams | null>(null);
     const viewModeRestored = useRef<boolean>(false);
     const [localFileOperation] = useState<NativeLocalFileOperation>(
         () => new NativeLocalFileOperation(STORAGE_ROOT_NAMES)
@@ -86,25 +88,26 @@ export default function OperationProvider(props: PropsWithChildren) {
             options: ApiRequestOptions = {}
         ): Promise<ApiResponse<T>> {
             const { isBackground = false, showError = !isBackground } = options;
-            return (async function execute(canRetry: boolean): Promise<ApiResponse<T>> {
-                const executeRequest = async (): Promise<ApiResponse<T>> => {
-                    const revision = authUtils.revision;
-                    const result = await request(apiUtils);
-                    if (!result.success) {
-                        const { code, message } = result.error;
-                        if (canRetry && code === "INVALID_TOKEN" && (await authUtils.restoreSession(revision))) {
-                            return execute(false);
-                        }
+            const executeRequest = () => request(apiUtils);
+            const runRequest = isBackground ? executeRequest : () => loadingUtils.run(executeRequest);
+            const revision = authUtils.revision;
+            let result = await runRequest();
+            if (!result.success && result.error.code === "INVALID_TOKEN") {
+                const restoreResult = await authUtils.restoreSessionResult(revision);
+                if (!restoreResult.success && restoreResult.error?.code === "NETWORK_ERROR") {
+                    return { success: false, error: restoreResult.error };
+                }
 
-                        if (showError && message) {
-                            UiUtils.showMessage({ message });
-                        }
-                    }
+                if (restoreResult.success) {
+                    result = await runRequest();
+                }
+            }
 
-                    return result;
-                };
-                return isBackground ? executeRequest() : loadingUtils.run(executeRequest);
-            })(true);
+            if (!result.success && showError && result.error.message) {
+                UiUtils.showMessage(result.error);
+            }
+
+            return result;
         },
         [apiUtils, authUtils, loadingUtils]
     );
@@ -118,7 +121,7 @@ export default function OperationProvider(props: PropsWithChildren) {
             const executeRequest = async (): Promise<LocalResponse<T>> => {
                 const result = await request(localFileManager);
                 if (!result.success && showError && result.error.message) {
-                    UiUtils.showMessage({ message: result.error.message });
+                    UiUtils.showMessage(result.error);
                 }
 
                 return result;
@@ -138,6 +141,19 @@ export default function OperationProvider(props: PropsWithChildren) {
         sharing,
         thumbnailGenerator
     };
+
+    useEffect(() => {
+        const removeListener = UiUtils.addMessageListener(setMessage);
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state !== "active") {
+                setMessage(null);
+            }
+        });
+        return () => {
+            removeListener();
+            subscription.remove();
+        };
+    }, []);
 
     useEffect(() => {
         const { internalRoot } = localFileOperation;
@@ -282,7 +298,18 @@ export default function OperationProvider(props: PropsWithChildren) {
         return null;
     }
 
-    return <OperationContext.Provider value={contextValues}>{children}</OperationContext.Provider>;
+    return (
+        <OperationContext.Provider value={contextValues}>
+            {children}
+            <AppDialog
+                visible={message !== null}
+                title={message ? UiUtils.formatMessage(message) : undefined}
+                onAccept={() => {
+                    setMessage(null);
+                }}
+            />
+        </OperationContext.Provider>
+    );
 }
 
 function isListViewMode(value: unknown): value is ListViewMode {

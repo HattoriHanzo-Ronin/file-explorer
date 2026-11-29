@@ -13,12 +13,21 @@ import type { UserMenuProps } from "../types/components";
 
 export default function UserMenu(props: UserMenuProps) {
     const {
-        backdrop, container, option, optionText, logoutText, lineInput, validationError, fieldLabel, passwordField, passwordInput
+        backdrop,
+        container,
+        option,
+        optionText,
+        logoutText,
+        lineInput,
+        validationError,
+        fieldLabel,
+        passwordField,
+        passwordInput
     } = USER_MENU;
     const { onClose, onLogout, visible } = props;
     const { theme } = useTheme();
     const { setUser, user } = useAppContext();
-    const { authUtils, executeApiRequest, loadingUtils } = useOperationContext();
+    const { authUtils, executeApiRequest } = useOperationContext();
     const [dialog, setDialog] = React.useState<"username" | "password" | null>(null);
     const [username, setUsername] = React.useState<string>("");
     const [currentPassword, setCurrentPassword] = React.useState<string>("");
@@ -44,22 +53,33 @@ export default function UserMenu(props: UserMenuProps) {
     async function logout() {
         onClose();
         onLogout();
-        await loadingUtils.run(() => authUtils.logout());
+        await authUtils.logout();
     }
 
     async function saveUsername() {
-        const result = await executeApiRequest((apiUtils) => apiUtils.updateUsername({ id: user?.id ?? "", username }));
+        const result = await executeApiRequest(
+            (apiUtils) => apiUtils.updateUsername({ id: user?.id ?? "", username }),
+            { showError: false }
+        );
         if (result.success) {
             setUser((current) => (current ? { ...current, username: result.data.username } : null));
             closeDialog();
             return;
         }
 
-        setUsernameErrors(UiUtils.mapValidationErrors<UpdateUsernameRequest>(result.error.details ?? []));
+        const { error } = result;
+        if (error.code === "VALIDATION_FAILED") {
+            setUsernameErrors(UiUtils.mapValidationErrors<UpdateUsernameRequest>(error.details ?? []));
+        } else {
+            UiUtils.showMessage(error);
+        }
     }
 
     async function savePassword() {
-        const result = await executeApiRequest((apiUtils) => apiUtils.updatePassword({ currentPassword, newPassword }));
+        const result = await executeApiRequest(
+            (apiUtils) => apiUtils.updatePassword({ currentPassword, newPassword }),
+            { showError: false }
+        );
         if (result.success) {
             closeDialog();
             onLogout();
@@ -67,7 +87,12 @@ export default function UserMenu(props: UserMenuProps) {
             return;
         }
 
-        setPasswordErrors(UiUtils.mapValidationErrors<UpdatePasswordRequest>(result.error.details ?? []));
+        const { error } = result;
+        if (error.code === "VALIDATION_FAILED") {
+            setPasswordErrors(UiUtils.mapValidationErrors<UpdatePasswordRequest>(error.details ?? []));
+        } else {
+            UiUtils.showMessage(error);
+        }
     }
 
     async function acceptDialog(): Promise<void> {

@@ -114,6 +114,7 @@ class FileOperationService : Service() {
 
     private fun createNotification(record: FileOperationRecord): android.app.Notification {
         val active = record.status == FileOperationRecord.STATUS_RUNNING || record.status == FileOperationRecord.STATUS_PENDING
+        val contentText = notificationText(record)
         val openIntent = PendingIntent.getActivity(
             this, 0, Intent(this, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
@@ -126,13 +127,17 @@ class FileOperationService : Service() {
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(notificationIcon(record, active))
             .setContentTitle(notificationTitle(record))
-            .setContentText(notificationText(record))
+            .setContentText(contentText)
             .setShowWhen(false)
             .setContentIntent(openIntent)
             .setOngoing(active)
             .setAutoCancel(!active)
             .setOnlyAlertOnce(true)
             .apply {
+                if (record.status == FileOperationRecord.STATUS_FAILED) {
+                    setStyle(NotificationCompat.BigTextStyle().bigText(contentText))
+                }
+
                 if (active) {
                     setProgress(0, 0, true)
                     if (FileOperationRecord.isCancellable(record.operation)) {
@@ -191,8 +196,22 @@ class FileOperationService : Service() {
         }
 
         if (record.status == FileOperationRecord.STATUS_FAILED) {
-            return record.error?.optString("message")?.takeIf { it.isNotEmpty() }
-                ?: text(record, "failed")
+            val error = record.error
+            val message = error?.optString("message")?.takeIf { message -> message.isNotBlank() } ?: text(record, "failed")
+            val details = error?.optJSONArray("details")
+            val messages = mutableListOf(message)
+            if (details != null) {
+                for (index in 0 until details.length()) {
+                    details.optJSONObject(index)?.optString("message")
+                        ?.takeIf { detail -> detail.isNotBlank() }
+                        ?.let(messages::add)
+                }
+            }
+
+            return messages.joinToString(" ") { value ->
+                val sentence = value.trim()
+                if (sentence.endsWith(".")) sentence else "$sentence."
+            }
         }
 
         if (record.status == FileOperationRecord.STATUS_CANCELLED) {
@@ -266,6 +285,11 @@ class FileOperationService : Service() {
         notificationScheduled = true
         handler.postDelayed({
             notificationScheduled = false
+            if (pendingNotifications.isEmpty()) {
+                stopWhenFinished()
+                return@postDelayed
+            }
+
             val elapsed = SystemClock.uptimeMillis() - lastNotificationAt
             if (elapsed < NOTIFICATION_INTERVAL) {
                 scheduleNotification()
@@ -337,7 +361,13 @@ class FileOperationService : Service() {
             }
         }
 
-        if (id in notifiedOperations) {
+        if (record.status == FileOperationRecord.STATUS_FAILED && record.error?.optString("code") == "INVALID_TOKEN") {
+            pendingNotifications.remove(id)
+            displayedNotifications.remove(id)
+            if (notifiedOperations.remove(id)) {
+                getSystemService(NotificationManager::class.java).cancel(notificationId(id))
+            }
+        } else if (id in notifiedOperations) {
             pendingConfirmations[id] = 0
             enqueueNotification(record)
         }

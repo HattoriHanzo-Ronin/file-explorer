@@ -35,8 +35,8 @@ export default function Login() {
     }
 
     useEffect(() => {
-        void loadingUtils.run(() => authUtils.restoreSession());
-    }, [authUtils, loadingUtils]);
+        void authUtils.restoreSession();
+    }, [authUtils]);
 
     useEffect(() => {
         if (isAuthenticated && !isLoading) {

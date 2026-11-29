@@ -9,15 +9,17 @@ export default function AppDialog(props: DialogProps) {
     const { theme } = useTheme();
 
     return (
-        <Modal animationType="fade" transparent visible={visible} onRequestClose={onCancel}>
+        <Modal animationType="fade" transparent visible={visible} onRequestClose={onCancel ?? onAccept}>
             <View style={backdrop}>
                 <View style={[container, { backgroundColor: theme.surface, borderColor: theme.border }]}>
                     {title ? <Text style={[description, { color: theme.text }]}>{title}</Text> : null}
                     {children}
                     <View style={actions}>
-                        <Pressable style={button} onPress={onCancel}>
-                            <Text style={[cancelText, { color: theme.danger }]}>Cancelar</Text>
-                        </Pressable>
+                        {onCancel && (
+                            <Pressable style={button} onPress={onCancel}>
+                                <Text style={[cancelText, { color: theme.danger }]}>Cancelar</Text>
+                            </Pressable>
+                        )}
                         <Pressable
                             style={button}
                             onPress={onAccept}

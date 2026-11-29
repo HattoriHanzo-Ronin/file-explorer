@@ -9,4 +9,6 @@ export interface Sharing {
     cleanupReceivedFiles(paths: string[]): Promise<void>;
 
     addReceivedFilesListener(listener: (files: SharedFile[]) => void): () => void;
+
+    addErrorListener(listener: () => void): () => void;
 }

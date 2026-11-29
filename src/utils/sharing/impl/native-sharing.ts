@@ -39,4 +39,10 @@ export default class NativeSharing implements Sharing {
         );
         return () => subscription.remove();
     }
+
+    /** Adds a listener for errors receiving shared files */
+    addErrorListener(listener: () => void) {
+        const subscription = this.eventEmitter.addListener("SharedFilesError", listener);
+        return () => subscription.remove();
+    }
 }
