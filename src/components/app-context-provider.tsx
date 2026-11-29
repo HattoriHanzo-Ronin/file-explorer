@@ -3,6 +3,7 @@ import type { AuthUser } from "../types/auth";
 import type { AppContextType, AppStateContextType } from "../types/context";
 import type { LocalDirectoryState, LocalModifyElement, ModifyElement, StorageRoot } from "../types/files";
 import type { FtpDirectoryState, FtpEntryType } from "../types/ftp";
+import type { StorageType } from "../types/navigation";
 import type { ListViewMode } from "../types/ui";
 import type { SharedFile } from "../types/sharing";
 import ReactNativePermission from "../utils/permissions/impl/react-native-permission";
@@ -21,6 +22,7 @@ export default function AppContextProvider(props: PropsWithChildren) {
     const [internalRoot, setInternalRoot] = useState<StorageRoot>(EMPTY_STORAGE_ROOT);
     const [externalRoots, setExternalRoots] = useState<StorageRoot[]>([]);
     const [activeStorageRoot, setActiveStorageRoot] = useState<StorageRoot>(EMPTY_STORAGE_ROOT);
+    const pendingStorageLoad = useRef<StorageType | null>(null);
     const [lastLocalRootId, setLastLocalRootId] = useState<string>("");
     const [lastLocalDir, setLastLocalDir] = useState<string>(" ");
     const [ftpDirectory, setFtpDirectory] = useState<FtpDirectoryState>({ dir: " ", content: [], version: "" });
@@ -44,6 +46,7 @@ export default function AppContextProvider(props: PropsWithChildren) {
         setExternalRoots,
         activeStorageRoot,
         setActiveStorageRoot,
+        pendingStorageLoad,
         lastLocalRootId,
         setLastLocalRootId,
         lastLocalDir,

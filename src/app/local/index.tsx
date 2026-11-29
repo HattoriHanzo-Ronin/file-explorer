@@ -4,6 +4,7 @@ import { Text, View } from "react-native";
 import { useAppContext } from "../../components/app-context-provider";
 import { useOperationContext } from "../../components/operation-provider";
 import type { DirContent } from "../../types/files";
+import type { LocalRequestOptions } from "../../types/local-response";
 import List from "../../components/list";
 import LoadingWindow from "../../components/loading-window";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -23,6 +24,7 @@ export default function Local() {
         isLoading,
         localDirectory,
         modifyLocalFile,
+        pendingStorageLoad,
         permission,
         setLocalDirectory,
         setModifyLocalFile
@@ -30,29 +32,32 @@ export default function Local() {
     const { executeLocalRequest } = useOperationContext();
     const { mode, theme } = useTheme();
     const common = COMMON_STYLES[mode];
+    const { id: rootId, path: rootPath } = activeStorageRoot;
     const { content: dirContent, dir: lastLocalDir } = localDirectory;
     const [archiveName, setArchiveName] = React.useState<string | null>(null);
     const isFocused = useIsFocused();
     const safeBottom = useSafeAreaInsets().bottom;
     const contentStyle = [common.explorerContent, { paddingBottom: safeBottom }];
     const loadDirectory = useCallback(
-        async (dir: string, isBackground = false) => {
+        async (dir: string, options: LocalRequestOptions) => {
             const result = await executeLocalRequest(
-                (localFileManager) => localFileManager.dir({ rootPath: activeStorageRoot.path, path: dir }),
-                { isBackground }
+                (localFileManager) => localFileManager.dir({ rootPath, path: dir }),
+                options
             );
             if (result.success) {
                 setLocalDirectory((current) =>
-                    current.dir === dir ? { ...current, content: result.data.entries } : current
+                    current.rootPath === rootPath && current.dir === dir
+                        ? { ...current, content: result.data.entries }
+                        : current
                 );
             }
         },
-        [activeStorageRoot.path, executeLocalRequest, setLocalDirectory]
+        [executeLocalRequest, rootPath, setLocalDirectory]
     );
 
     async function extractArchive(name: string) {
         const result = await executeLocalRequest(
-            (localFileManager) => localFileManager.extract({ rootPath: activeStorageRoot.path, dir: lastLocalDir, name }),
+            (localFileManager) => localFileManager.extract({ rootPath, dir: lastLocalDir, name }),
             { isBackground: true, showError: true }
         );
         if (result.success) {
@@ -67,7 +72,7 @@ export default function Local() {
         }
 
         await executeLocalRequest(
-            (localFileManager) => localFileManager.openFile({ rootPath: activeStorageRoot.path, dir: lastLocalDir, name }),
+            (localFileManager) => localFileManager.openFile({ rootPath, dir: lastLocalDir, name }),
             { isBackground: true, showError: true }
         );
     }
@@ -80,29 +85,31 @@ export default function Local() {
 
     useEffect(() => {
         if (isFocused) {
-            void loadDirectory(lastLocalDir);
+            const selectedStorage = pendingStorageLoad.current === "local";
+            if (selectedStorage) {
+                pendingStorageLoad.current = null;
+            }
+
+            void loadDirectory(lastLocalDir, { isBackground: !selectedStorage, showError: true });
         }
-    }, [isFocused, lastLocalDir, loadDirectory]);
+    }, [isFocused, lastLocalDir, loadDirectory, pendingStorageLoad, rootId]);
 
     useEffect(() => {
         const interval = setInterval(() => {
             void (async () => {
                 if (!isLoading) {
                     const result = await executeLocalRequest(
-                        (localFileManager) => {
-                            const rootPath = activeStorageRoot.path;
-                            return localFileManager.getVersion({ rootPath, path: lastLocalDir });
-                        },
+                        (localFileManager) => localFileManager.getVersion({ rootPath, path: lastLocalDir }),
                         { isBackground: true }
                     );
                     if (result.success && result.data.version !== LocalFileManager.localVersion) {
-                        void loadDirectory(lastLocalDir, true);
+                        void loadDirectory(lastLocalDir, { isBackground: true });
                     }
                 }
             })();
         }, 2000);
         return () => clearInterval(interval);
-    }, [activeStorageRoot.path, executeLocalRequest, isLoading, lastLocalDir, loadDirectory]);
+    }, [executeLocalRequest, isLoading, lastLocalDir, loadDirectory, rootPath]);
 
     return (
         <View style={common.root}>
@@ -119,7 +126,8 @@ export default function Local() {
                         if (type === "dir") {
                             setLocalDirectory((current) => ({
                                 ...current,
-                                dir: current.dir === " " ? name : `${current.dir}/${name}`
+                                dir: current.dir === " " ? name : `${current.dir}/${name}`,
+                                content: []
                             }));
                         }
 
@@ -133,7 +141,7 @@ export default function Local() {
                     }}
                     longPressAction={(name: string, type: DirContent["type"]) => {
                         const relativePath = lastLocalDir === " " ? name : `${lastLocalDir}/${name}`;
-                        const absolutePath = `${activeStorageRoot.path}/${relativePath}`;
+                        const absolutePath = `${rootPath}/${relativePath}`;
                         if (!modifyLocalFile.some(({ path: entryPath }) => entryPath === absolutePath)) {
                             setModifyLocalFile([
                                 ...modifyLocalFile,
@@ -151,7 +159,7 @@ export default function Local() {
                     oneTapAction={(name: string, type: DirContent["type"]) => {
                         const size = modifyLocalFile.length;
                         const relativePath = lastLocalDir === " " ? name : `${lastLocalDir}/${name}`;
-                        const absolutePath = `${activeStorageRoot.path}/${relativePath}`;
+                        const absolutePath = `${rootPath}/${relativePath}`;
                         if (size > 0) {
                             setModifyLocalFile((current) => {
                                 const hasName = current.some(({ path }) => path === absolutePath);

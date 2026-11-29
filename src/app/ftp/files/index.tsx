@@ -5,6 +5,7 @@ import { View } from "react-native";
 import { useAppContext } from "../../../components/app-context-provider";
 import { useOperationContext } from "../../../components/operation-provider";
 import type { FtpEntry } from "../../../types/ftp";
+import type { ApiRequestOptions } from "../../../types/api-response";
 import type { FtpStackParamList } from "../../../types/navigation";
 import List from "../../../components/list";
 import LoadingWindow from "../../../components/loading-window";
@@ -18,6 +19,7 @@ export default function Files() {
     const {
         ftpDirectory,
         isAuthenticated,
+        pendingStorageLoad,
         setFtpDirectory,
         setModifyFtpFile,
         setFtpSelectionDir,
@@ -33,8 +35,8 @@ export default function Files() {
     const contentStyle = [common.explorerContent, { paddingBottom: safeBottom }];
 
     const loadDirectory = useCallback(
-        async (isBackground = false) => {
-            const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(lastFtpDir), { isBackground });
+        async (options: ApiRequestOptions) => {
+            const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(lastFtpDir), options);
             if (result.success) {
                 setFtpDirectory((current) =>
                     current.dir === lastFtpDir
@@ -60,14 +62,21 @@ export default function Files() {
     }, [isAuthenticated, isFocused, setFtpSocketActive]);
 
     useEffect(() => {
-        void loadDirectory();
-    }, [loadDirectory]);
+        if (isFocused && isAuthenticated) {
+            const selectedStorage = pendingStorageLoad.current === "ftp";
+            if (selectedStorage) {
+                pendingStorageLoad.current = null;
+            }
+
+            void loadDirectory({ isBackground: !selectedStorage, showError: true });
+        }
+    }, [isAuthenticated, isFocused, loadDirectory, pendingStorageLoad]);
 
     useEffect(
         () =>
             addFtpChangeListener(({ dir, version }) => {
                 if (dir === lastFtpDir && version !== ftpVersion) {
-                    void loadDirectory(true);
+                    void loadDirectory({ isBackground: true });
                 }
             }),
         [addFtpChangeListener, ftpVersion, lastFtpDir, loadDirectory]
@@ -85,6 +94,7 @@ export default function Files() {
                             setFtpDirectory((current) => ({
                                 ...current,
                                 dir: current.dir === " " ? name : `${current.dir}/${name}`,
+                                content: [],
                                 version: ""
                             }));
                         }

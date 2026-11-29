@@ -8,7 +8,7 @@ import { handleNavigationPress, openStorage } from "../utils/navigation-utils";
 export default function DrawerNavigationItem(props: DrawerNavigationItemProps) {
     const { navigation, root, storage } = props;
     const context = useAppContext();
-    const { activeStorageRoot } = context;
+    const { activeStorageRoot, localDirectory, pendingStorageLoad } = context;
     const { mode } = useTheme();
     const app = APP_STYLES[mode];
     const isFtp = !root;
@@ -17,6 +17,7 @@ export default function DrawerNavigationItem(props: DrawerNavigationItemProps) {
 
     function navigate() {
         if (root) {
+            pendingStorageLoad.current = active && localDirectory.dir === " " ? null : "local";
             openStorage(context, root);
             navigation.navigate("local");
             navigation.closeDrawer();
@@ -24,6 +25,7 @@ export default function DrawerNavigationItem(props: DrawerNavigationItemProps) {
             return;
         }
 
+        pendingStorageLoad.current = "ftp";
         navigation.navigate("ftp", { screen: "login" });
         navigation.closeDrawer();
         handleNavigationPress(context, "ftp");

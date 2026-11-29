@@ -20,6 +20,10 @@ test("keeps the current root content when its drawer item is pressed again", () 
     const updateDirectory = setLocalDirectory.mock.calls[0][0];
     const currentDirectory = { rootPath: root.path, dir: " ", content };
     expect(updateDirectory(currentDirectory)).toBe(currentDirectory);
+    expect(updateDirectory({ ...currentDirectory, dir: "docs" })).toEqual({
+        ...currentDirectory,
+        content: []
+    });
 });
 
 test("applies completed operation results only to the matching storage and directory", () => {
@@ -37,7 +41,7 @@ test("applies completed operation results only to the matching storage and direc
 
 test("clears selections when navigating through the drawer", () => {
     const context = {
-        ftpDirectory: { dir: "docs", content: [], version: "1" },
+        ftpDirectory: { dir: "docs", content: [{ name: "remote.txt", type: "FILE" }], version: "1" },
         setFtpDirectory: jest.fn(),
         setModifyFtpFile: jest.fn(),
         setModifyLocalFile: jest.fn()
@@ -47,5 +51,5 @@ test("clears selections when navigating through the drawer", () => {
 
     expect(context.setModifyFtpFile).toHaveBeenCalledWith([]);
     expect(context.setModifyLocalFile).toHaveBeenCalledWith([]);
-    expect(context.setFtpDirectory).toHaveBeenCalled();
+    expect(context.setFtpDirectory).toHaveBeenCalledWith({ dir: " ", content: [], version: "" });
 });
