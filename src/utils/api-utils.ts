@@ -44,6 +44,7 @@ import FileUtils from "./file-utils";
  * @author HattoriHanzo-Ronin
  */
 export default class ApiUtils {
+    private static readonly AUTH_REQUEST_TIMEOUT_MS = 10000;
     private readonly remoteFileManager: RemoteFileManager;
     private readonly storage: Storage;
     private readonly apiUrl: string;
@@ -177,7 +178,9 @@ export default class ApiUtils {
      */
     async login(request: LoginRequest): Promise<ApiResponse<LoginResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<LoginResponse>(this.buildUrl("auth"), request);
+            const { data } = await axios.post<LoginResponse>(this.buildUrl("auth"), request, {
+                timeout: ApiUtils.AUTH_REQUEST_TIMEOUT_MS
+            });
             return data;
         });
     }
@@ -190,7 +193,9 @@ export default class ApiUtils {
      */
     async refreshToken(request: RefreshTokenRequest): Promise<ApiResponse<RefreshTokenResponse>> {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request);
+            const { data } = await axios.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request, {
+                timeout: ApiUtils.AUTH_REQUEST_TIMEOUT_MS
+            });
             return data;
         });
     }
@@ -565,7 +570,6 @@ export default class ApiUtils {
         return dir?.trim() ? dir : undefined;
     }
 
-
     /**
      * Returns a normalized API response
      *
@@ -581,17 +585,28 @@ export default class ApiUtils {
             if (isAxiosError<ApiError>(err)) {
                 if (err.response) {
                     const { data, status } = err.response;
-                    if (typeof data === "object" && data !== null && typeof data.code === "string" && typeof data.message === "string") {
+                    if (
+                        typeof data === "object" &&
+                        data !== null &&
+                        typeof data.code === "string" &&
+                        typeof data.message === "string"
+                    ) {
                         error = data;
                     } else if ([502, 503, 504].includes(status)) {
                         error = { code: "NETWORK_ERROR", message: serverConnection };
                     }
-                } else if (["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"].includes(err.code ?? "")) {
+                } else if (
+                    ["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"].includes(err.code ?? "")
+                ) {
                     error = { code: "NETWORK_ERROR", message: serverConnection };
                 }
             } else if (
-                typeof err === "object" && err !== null && "code" in err && typeof err.code === "string" &&
-                "message" in err && typeof err.message === "string"
+                typeof err === "object" &&
+                err !== null &&
+                "code" in err &&
+                typeof err.code === "string" &&
+                "message" in err &&
+                typeof err.message === "string"
             ) {
                 error = err as ApiError;
             }
