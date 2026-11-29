@@ -4,6 +4,7 @@ import type { AuthUser } from "./auth";
 import type { LocalDirectoryState, LocalModifyElement, ModifyElement, StorageRoot } from "./files";
 import type { FtpDirectoryState, FtpEntryType } from "./ftp";
 import type { ExecuteLocalRequest } from "./local-response";
+import type { StorageType } from "./navigation";
 import type { ListViewMode } from "./ui";
 import type { SharedFile } from "./sharing";
 import type { SocketNotification } from "./socket-session";
@@ -27,6 +28,7 @@ export interface AppStateContextType {
     setExternalRoots: Dispatch<SetStateAction<StorageRoot[]>>;
     activeStorageRoot: StorageRoot;
     setActiveStorageRoot: Dispatch<SetStateAction<StorageRoot>>;
+    pendingStorageLoad: RefObject<StorageType | null>;
     lastLocalRootId: string;
     setLastLocalRootId: Dispatch<SetStateAction<string>>;
     lastLocalDir: string;

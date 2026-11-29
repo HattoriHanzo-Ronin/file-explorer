@@ -33,9 +33,9 @@ function navigateToParent(context: AppContextType, storage: StorageType): boolea
     const paths = lastDir.split("/").slice(0, -1);
     const dir = paths.length > 0 ? paths.join("/") : " ";
     if (storage === "local") {
-        setLocalDirectory((current) => ({ ...current, dir }));
+        setLocalDirectory((current) => ({ ...current, dir, content: [] }));
     } else {
-        setFtpDirectory((current) => ({ ...current, dir, version: "" }));
+        setFtpDirectory({ dir, content: [], version: "" });
     }
 
     return true;
@@ -49,7 +49,6 @@ function navigateToParent(context: AppContextType, storage: StorageType): boolea
 export default function useBackButtonEvent(storage: StorageType): void {
     const context = useAppContext();
     const lastBackPress = useRef<number | null>(null);
-
     useFocusEffect(
         useCallback(() => {
             const onBackPress = () => {
