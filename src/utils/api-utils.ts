@@ -36,7 +36,6 @@ import type { SocketNotification, SocketSession } from "../types/socket-session"
 import type RemoteFileManager from "./operations/remote-file-manager";
 import type { Storage } from "./storage/storage";
 import { STORAGE_KEYS } from "../constants/storage";
-import FileUtils from "./file-utils";
 
 /**
  * API client
@@ -326,13 +325,8 @@ export default class ApiUtils {
      * @returns Updated directory entries
      */
     async createDirectory(request: CreateDirectoryRequest): Promise<ApiResponse<CreateDirectoryResponse>> {
-        const error = FileUtils.validateOperationName({ name: request.name, field: "name" });
-        if (error) {
-            return { success: false, error };
-        }
-
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.createDirectory({ ...request, name: request.name.trim() });
+            const result = await this.remoteFileManager.createDirectory(request);
             if (!result.success) {
                 throw result.error;
             }
@@ -395,17 +389,8 @@ export default class ApiUtils {
      * @returns Updated directory entries
      */
     async renameEntry(request: RenameEntryRequest): Promise<ApiResponse<RenameEntryResponse>> {
-        const error = FileUtils.validateOperationName({
-            name: request.newName,
-            field: "newName",
-            currentName: request.entry.name.split("/").pop()
-        });
-        if (error) {
-            return { success: false, error };
-        }
-
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.rename({ ...request, newName: request.newName.trim() });
+            const result = await this.remoteFileManager.rename(request);
             if (!result.success) {
                 throw result.error;
             }

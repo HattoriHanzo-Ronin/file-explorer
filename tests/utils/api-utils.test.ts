@@ -390,18 +390,26 @@ describe("ApiUtils", () => {
         await expect(apiUtils.createDirectory({ name: "folder" })).resolves.toEqual({ success: false, error });
     });
 
-    it("validates names before starting remote directory operations", async () => {
+    it("forwards remote names and preserves validation from the API", async () => {
         const { apiUtils, remoteFileManager } = createApiUtils();
-        const invalid = await apiUtils.createDirectory({ name: "bad/name" });
-        const unchanged = await apiUtils.renameEntry({ entry: ENTRIES[0], newName: " photo.jpg " });
-        expect(invalid.success).toBe(false);
-        expect(unchanged.success).toBe(false);
-        if (!invalid.success && !unchanged.success) {
-            expect(invalid.error.details?.[0].field).toBe("name");
-            expect(unchanged.error.details?.[0].field).toBe("newName");
-        }
-        expect(remoteFileManager.createDirectory).not.toHaveBeenCalled();
-        expect(remoteFileManager.rename).not.toHaveBeenCalled();
+        const directory = { name: "bad/name" };
+        const rename = { entry: ENTRIES[0], newName: " photo.jpg " };
+        const directoryError = {
+            code: "VALIDATION_FAILED",
+            message: "Datos no válidos",
+            details: [{ field: "name", message: "Nombre no válido" }]
+        };
+        const renameError = {
+            ...directoryError,
+            details: [{ field: "newName", message: "El nombre debe cambiar" }]
+        };
+        remoteFileManager.createDirectory.mockResolvedValue({ success: false, error: directoryError });
+        remoteFileManager.rename.mockResolvedValue({ success: false, error: renameError });
+
+        await expect(apiUtils.createDirectory(directory)).resolves.toEqual({ success: false, error: directoryError });
+        await expect(apiUtils.renameEntry(rename)).resolves.toEqual({ success: false, error: renameError });
+        expect(remoteFileManager.createDirectory).toHaveBeenCalledWith(directory);
+        expect(remoteFileManager.rename).toHaveBeenCalledWith(rename);
     });
 
     it("updates the version from remote move results", async () => {
