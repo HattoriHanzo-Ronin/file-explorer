@@ -29,11 +29,11 @@ The Android application is the client of that system. Deployment, exposure to th
 | --------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | Local storage         | Browse internal and removable storage; create folders; rename, copy, move and delete entries; open compatible files; extract supported archives |
 | Network workspace     | Authenticate and browse remote directories through the API; create folders; rename, copy, move and delete entries; upload and download files    |
-| Background operations | Native Android operations show an indeterminate activity bar and report their outcome through notifications and in-app messages                  |
-| Android sharing       | Share local files with other apps and receive files for upload to the remote workspace                                                           |
+| Background operations | Android shows indeterminate progress for longer operations and reports failures even when a short operation ends in the background              |
+| Android sharing       | Share local files with other apps and receive files for upload to the remote workspace                                                          |
 | File views            | List, compact-icon and large-icon modes, with the selected mode persisted between launches                                                      |
 | Thumbnails            | Background generation and bounded caching of local image and video thumbnails, plus remote thumbnail availability checks                        |
-| Synchronization       | Directory versions avoid redundant reloads; remote changes arrive through a socket while the app and Network files screen are active             |
+| Synchronization       | Directory versions avoid redundant reloads; remote changes arrive through a socket while the app and Network files screen are active            |
 | Authentication        | JWT login, session restoration, refresh flow and secure token storage through the Android keychain                                              |
 | Interface             | System light/dark theme, selection mode, path navigation, contextual actions and Android back-button handling                                   |
 
@@ -78,9 +78,11 @@ flowchart TD
 
     Root --> LocalOps[Local file operations]
     Remote --> RemoteOps[Upload, download, copy, move or delete]
-    LocalOps --> Progress[Native operation notification]
-    RemoteOps --> Progress
+    LocalOps --> Results[Operation feedback]
+    RemoteOps --> Results
 ```
+
+Android waits 1.5 seconds before showing progress. If a shorter operation fails in the background, Android can show the final error and its details without a preceding progress notification. In the foreground, operation errors are shown in the app.
 
 ## Architecture
 
@@ -122,7 +124,7 @@ flowchart TD
 
 `NativeLocalFileOperation` exposes removable storage roots through the operation context. The concrete adapters for roots, operations, storage and permissions are created outside the managers, which keeps platform details replaceable and prevents managers from constructing their own dependencies.
 
-Android updates its media index after local changes and downloads, including reconciliation after interrupted operations. Indexing runs independently of the operation result.
+Android updates its media index after local changes and downloads, including reconciliation after interrupted operations. Indexing runs independently of the operation result. Local file operations commit before updating the thumbnail cache, so cache failures leave the committed result intact.
 
 ### Received files
 
@@ -132,7 +134,7 @@ Files received from another app are prepared in private storage for upload. Thei
 
 After login or refresh, `AuthUtils` installs the access token in an Axios request interceptor. The interceptor holds the active token in memory and adds the `Authorization` header to API requests. The previous interceptor is replaced when the session changes and removed on logout.
 
-The access token and refresh token are also stored through the generic `Storage` interface backed by `KeychainStorage`. This secure persistence lets native operations and other application components obtain the current token without depending on Axios, and supports session restoration after restarting the app. Tokens are removed after a successful logout or when their refresh flow is no longer valid. Non-secret interface preferences, such as the selected view mode, use the native SQLite-backed database.
+The access token and refresh token are also stored through the generic `Storage` interface backed by `KeychainStorage`. This secure persistence lets native operations and other application components obtain the current token without depending on Axios, and supports session restoration after restarting the app. Tokens are removed after a successful logout or when their refresh flow is no longer valid. Token writes and deletion are ordered so an in-flight refresh cannot restore a session after logout. Non-secret interface preferences, such as the selected view mode, use the native SQLite-backed database.
 
 ## Technical stack
 
@@ -192,13 +194,13 @@ pnpm test --runInBand
 
 The Jest suite runs the application shell with native navigation adapters mocked and covers the core application logic:
 
-- `ApiUtils`: API contract normalization, directory versions and thumbnails.
+- `ApiUtils`: API responses, remote validation, directory versions, socket lifecycle and thumbnails.
 - `AuthUtils`: login, token persistence, session restoration and cleanup.
 - `LoadingUtils` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
 - `LocalFileManager` and `RemoteFileManager`: local and remote operations, collisions, background-operation state and completion handling.
 - `UiUtils` and the overflow menu: operation messages, dialog submission and validation feedback.
 
-Run the complete suite with `pnpm test --runInBand`. The tests are located outside `src` under `tests`, mirroring the source structure; the app-shell mounting test remains under `__tests__`.
+The tests live under `tests/` and mirror the source structure. The app-shell mounting test is in `tests/app.test.tsx`.
 
 ## Project structure
 
@@ -227,8 +229,7 @@ file-explorer/
 |       |   `-- impl/
 |       `-- thumbnails/
 |           `-- impl/
-|-- tests/                    # Utility and file-manager tests
-|-- __tests__/                # App-shell mounting test
+|-- tests/                    # App, component and utility tests
 |-- screenshots/              # README screenshots
 |-- package.json
 `-- README.md
@@ -240,7 +241,7 @@ file-explorer/
 - **API-mediated SFTP access:** the Android client talks to the REST API; it does not connect directly to the SFTP server.
 - **Dependency injection:** file managers receive filesystem, native-operation, storage and permission contracts composed by `OperationProvider`.
 - **Secure cross-component session state:** Axios keeps the active authorization interceptor in memory, while Keychain-backed storage makes tokens available to native operations and session restoration.
-- **Native background work:** Android owns long-running file operations and shows an indeterminate activity bar in persistent notifications until they finish.
+- **Native background work:** Android owns long-running file operations and shows their progress and results in system notifications.
 - **All-or-nothing transfers:** interrupted or failed transfers restart from zero rather than resuming partial data.
 - **Local operation recovery:** coordinated paths, staged writes and persisted operation records support cleanup and recovery after failures or interruptions, including downloads written to local storage.
 - **Version-based refresh:** lightweight directory versions avoid unnecessary content reloads.
