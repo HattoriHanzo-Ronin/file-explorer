@@ -65,8 +65,8 @@ describe("RemoteFileManager", () => {
             const start =
                 operation === "REMOTE_MKDIR" ? remoteFileOperation.startMkdir : remoteFileOperation.startRename;
             start.mockImplementation(async () => {
-                void Promise.resolve().then(() =>
-                    listener()({
+                void Promise.resolve().then(() => {
+                    return listener()({
                         id: "operation-1",
                         operation,
                         status: "COMPLETED",
@@ -77,8 +77,8 @@ describe("RemoteFileManager", () => {
                         destinationDir: "",
                         localDir: "",
                         result: { entries: [], version: "12" }
-                    })
-                );
+                    });
+                });
                 return "operation-1";
             });
             const result =
@@ -119,14 +119,14 @@ describe("RemoteFileManager", () => {
         const { listener, manager, remoteFileOperation } = createManager();
         const entries = [{ path: "/storage/photo.jpg", type: "file" as const }];
         remoteFileOperation.startUpload.mockImplementation(async () => {
-            void Promise.resolve().then(() =>
-                listener()({
+            void Promise.resolve().then(() => {
+                return listener()({
                     ...completedOperation("REMOTE_MOVE"),
                     id: "upload-1",
                     operation: "UPLOAD",
                     result: { entries: [], version: "10" }
-                })
-            );
+                });
+            });
             return "upload-1";
         });
         await expect(manager.upload({ items: entries, remoteDir: " " })).resolves.toEqual({
@@ -160,9 +160,12 @@ describe("RemoteFileManager", () => {
             void Promise.resolve().then(() => listener()(completedOperation("REMOTE_DELETE")));
             return "REMOTE_DELETE-1";
         });
-        await expect(manager.delete({ dir: "source", entries: [{ name: "file.txt", type: "FILE" }] })).resolves.toEqual({
-            success: true, data: { entries: [], version: "9" }
-        });
+        await expect(manager.delete({ dir: "source", entries: [{ name: "file.txt", type: "FILE" }] })).resolves.toEqual(
+            {
+                success: true,
+                data: { entries: [], version: "9" }
+            }
+        );
     });
 
     it("returns the result of a remote copy and keeps both directories busy while it runs", async () => {
@@ -184,12 +187,19 @@ describe("RemoteFileManager", () => {
             return "copy-1";
         });
 
-        await expect(manager.copy({
-            dir: "source", destination: "target", entries: [{ name: "file.txt", type: "FILE" }]
-        })).resolves.toEqual({ success: true, data: completed.result });
-        expect(remoteFileOperation.startCopy).toHaveBeenCalledWith(expect.objectContaining({
-            remoteDir: "source", destination: "target"
-        }));
+        await expect(
+            manager.copy({
+                dir: "source",
+                destination: "target",
+                entries: [{ name: "file.txt", type: "FILE" }]
+            })
+        ).resolves.toEqual({ success: true, data: completed.result });
+        expect(remoteFileOperation.startCopy).toHaveBeenCalledWith(
+            expect.objectContaining({
+                remoteDir: "source",
+                destination: "target"
+            })
+        );
         expect(manager.isRemoteDirectoryBusy("source")).toBe(false);
         expect(manager.isRemoteDirectoryBusy("target")).toBe(false);
     });
@@ -201,17 +211,25 @@ describe("RemoteFileManager", () => {
         const { listener, manager, remoteFileOperation } = createManager();
         const start = operation === "REMOTE_MOVE" ? remoteFileOperation.startMove : remoteFileOperation.startCopy;
         start.mockImplementation(async () => {
-            void Promise.resolve().then(() => listener()({
-                ...completedOperation("REMOTE_MOVE"),
-                operation,
-                status: "FAILED",
-                error: { code, message: "Error remoto" }
-            }));
+            void Promise.resolve().then(() => {
+                return listener()({
+                    ...completedOperation("REMOTE_MOVE"),
+                    operation,
+                    status: "FAILED",
+                    error: { code, message: "Error remoto" }
+                });
+            });
             return "REMOTE_MOVE-1";
         });
-        const request = { dir: "source", destination: "target", entries: [{ name: "file.txt", type: "FILE" as const }] };
-        await expect(operation === "REMOTE_MOVE" ? manager.move(request) : manager.copy(request))
-            .resolves.toEqual({ success: false, error: { code, message: "Error remoto" } });
+        const request = {
+            dir: "source",
+            destination: "target",
+            entries: [{ name: "file.txt", type: "FILE" as const }]
+        };
+        await expect(operation === "REMOTE_MOVE" ? manager.move(request) : manager.copy(request)).resolves.toEqual({
+            success: false,
+            error: { code, message: "Error remoto" }
+        });
     });
 
     it("tracks busy directories while an upload is active", () => {

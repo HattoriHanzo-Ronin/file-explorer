@@ -297,8 +297,14 @@ export default class RemoteFileManager {
         return (this.activeDownloads.get(dir)?.size ?? 0) > 0;
     }
 
-    private copyMove(request: MoveEntriesRequest, operation: "REMOTE_MOVE"): Promise<ApiResponse<RemoteMoveOperationResult>>;
-    private copyMove(request: CopyEntriesRequest, operation: "REMOTE_COPY"): Promise<ApiResponse<RemoteDirectoryOperationResult>>;
+    private copyMove(
+        request: MoveEntriesRequest,
+        operation: "REMOTE_MOVE"
+    ): Promise<ApiResponse<RemoteMoveOperationResult>>;
+    private copyMove(
+        request: CopyEntriesRequest,
+        operation: "REMOTE_COPY"
+    ): Promise<ApiResponse<RemoteDirectoryOperationResult>>;
     private async copyMove(
         request: MoveEntriesRequest,
         operation: "REMOTE_MOVE" | "REMOTE_COPY"
@@ -318,9 +324,10 @@ export default class RemoteFileManager {
                 destination: destination === " " ? "" : destination,
                 entries
             };
-            const id = operation === "REMOTE_MOVE"
-                ? await this.remoteFileOperation.startMove(options)
-                : await this.remoteFileOperation.startCopy(options);
+            const id =
+                operation === "REMOTE_MOVE"
+                    ? await this.remoteFileOperation.startMove(options)
+                    : await this.remoteFileOperation.startCopy(options);
             const result = await this.waitForCompletion(id);
             if (!result.success) {
                 return result;
@@ -350,9 +357,9 @@ export default class RemoteFileManager {
                 directories.push(destinationDir);
             }
 
-            directories.forEach((directory) =>
-                this.updateActiveOperations(this.activeRemoteChanges, directory, id, active)
-            );
+            directories.forEach((directory) => {
+                this.updateActiveOperations(this.activeRemoteChanges, directory, id, active);
+            });
             if (!active) {
                 this.completeOperation(operation, notifyError);
             }
@@ -526,8 +533,14 @@ export default class RemoteFileManager {
     }
 
     private isRemoteOperation(operation: FileOperationSnapshot): boolean {
-        return ["UPLOAD", "DOWNLOAD", "REMOTE_MOVE", "REMOTE_COPY", "REMOTE_DELETE", "REMOTE_MKDIR", "REMOTE_RENAME"].includes(
-            operation.operation
-        );
+        return [
+            "UPLOAD",
+            "DOWNLOAD",
+            "REMOTE_MOVE",
+            "REMOTE_COPY",
+            "REMOTE_DELETE",
+            "REMOTE_MKDIR",
+            "REMOTE_RENAME"
+        ].includes(operation.operation);
     }
 }

@@ -43,6 +43,9 @@ test("allows independent renames while another is pending", async () => {
     );
     await fireEvent.changeText(screen.getByDisplayValue("second.txt"), "second-new.txt");
     await fireEvent.press(screen.getByText("Aceptar"));
-    expect(rename).toHaveBeenCalledWith({ entry: { path: "/storage/second.txt", type: "file" }, name: "second-new.txt" });
+    expect(rename).toHaveBeenCalledWith({
+        entry: { path: "/storage/second.txt", type: "file" },
+        name: "second-new.txt"
+    });
     expect(rename).toHaveBeenCalledTimes(2);
 });

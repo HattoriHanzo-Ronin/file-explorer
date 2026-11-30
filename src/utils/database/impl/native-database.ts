@@ -41,7 +41,8 @@ export default class NativeDatabase implements Database {
      * @returns Inserted row identifier
      */
     async insert(params: DatabaseInsertParams) {
-        return this.module.insert(params.table, params.values);
+        const { table, values } = params;
+        return this.module.insert(table, values);
     }
 
     /**
@@ -53,7 +54,8 @@ export default class NativeDatabase implements Database {
      * @returns Updated row count
      */
     async update(params: DatabaseUpdateParams) {
-        return this.module.update(params.table, params.values, params.where);
+        const { table, values, where } = params;
+        return this.module.update(table, values, where);
     }
 
     /**
@@ -64,7 +66,8 @@ export default class NativeDatabase implements Database {
      * @returns Deleted row count
      */
     async delete(params: DatabaseDeleteParams) {
-        return this.module.delete(params.table, params.where);
+        const { table, where } = params;
+        return this.module.delete(table, where);
     }
 
     /**
@@ -75,7 +78,8 @@ export default class NativeDatabase implements Database {
      * @returns Matching rows
      */
     async query<T extends DatabaseRow>(params: DatabaseQueryParams) {
-        return (await this.module.query(params.table, params.options ?? null)) as T[];
+        const { table, options } = params;
+        return (await this.module.query(table, options ?? null)) as T[];
     }
 
     /**
@@ -87,7 +91,8 @@ export default class NativeDatabase implements Database {
      * @returns Matching row
      */
     async getById<T extends DatabaseRow>(params: DatabaseGetByIdParams) {
-        return (await this.module.getById(params.table, { value: params.id }, params.column ?? "id")) as T | null;
+        const { table, id, column } = params;
+        return (await this.module.getById(table, { value: id }, column ?? "id")) as T | null;
     }
 
     /**

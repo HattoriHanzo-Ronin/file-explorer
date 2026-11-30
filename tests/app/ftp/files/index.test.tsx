@@ -1,24 +1,24 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
 import { Text } from "react-native";
-import Files from "../../../src/app/ftp/files";
-import { useAppContext } from "../../../src/components/app-context-provider";
-import List from "../../../src/components/list";
-import { useOperationContext } from "../../../src/components/operation-provider";
-import type { FtpDirectoryState } from "../../../src/types/ftp";
-import type { SocketNotification } from "../../../src/types/socket-session";
+import Files from "../../../../src/app/ftp/files";
+import { useAppContext } from "../../../../src/components/app-context-provider";
+import List from "../../../../src/components/list";
+import { useOperationContext } from "../../../../src/components/operation-provider";
+import type { FtpDirectoryState } from "../../../../src/types/ftp";
+import type { SocketNotification } from "../../../../src/types/socket-session";
 
 const DIRECTORY: FtpDirectoryState = { dir: " ", content: [{ name: "old.txt", type: "FILE" }], version: "1" };
 const NAVIGATION = { replace: jest.fn() };
 
 jest.mock("@react-navigation/native", () => ({ useNavigation: jest.fn(), useIsFocused: () => true }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
-jest.mock("../../../src/components/app-context-provider", () => ({ useAppContext: jest.fn() }));
-jest.mock("../../../src/components/list", () => ({ __esModule: true, default: jest.fn() }));
-jest.mock("../../../src/components/loading-window", () => () => null);
-jest.mock("../../../src/components/operation-provider", () => ({ useOperationContext: jest.fn() }));
-jest.mock("../../../src/components/theme-provider", () => ({ useTheme: () => ({ mode: "dark" }) }));
-jest.mock("../../../src/hooks/use-back-button-event", () => () => undefined);
+jest.mock("../../../../src/components/app-context-provider", () => ({ useAppContext: jest.fn() }));
+jest.mock("../../../../src/components/list", () => ({ __esModule: true, default: jest.fn() }));
+jest.mock("../../../../src/components/loading-window", () => () => null);
+jest.mock("../../../../src/components/operation-provider", () => ({ useOperationContext: jest.fn() }));
+jest.mock("../../../../src/components/theme-provider", () => ({ useTheme: () => ({ mode: "dark" }) }));
+jest.mock("../../../../src/hooks/use-back-button-event", () => () => undefined);
 
 test.each([
     { code: "FTP_DIR_FAILED", keepsListing: true },
@@ -116,11 +116,13 @@ test("commits a remote path only after the target listing succeeds", async () =>
         const { dirContent, doubleTapAction } = props;
         return (
             <>
-                {dirContent.map(({ name, type }) => (
-                    <Text key={name} onPress={type === "DIR" ? () => doubleTapAction(name, type) : undefined}>
-                        {name}
-                    </Text>
-                ))}
+                {dirContent.map(({ name, type }) => {
+                    return (
+                        <Text key={name} onPress={type === "DIR" ? () => doubleTapAction(name, type) : undefined}>
+                            {name}
+                        </Text>
+                    );
+                })}
             </>
         );
     });

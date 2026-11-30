@@ -1,4 +1,4 @@
-export const FILE_OPERATION_NOTIFICATION_TEXTS = Object.freeze({
+const FILE_OPERATION_NOTIFICATION_TEXTS = Object.freeze({
     channelName: "Operaciones de archivos",
     pending: "Operación pendiente",
     running: "Operación en curso",
@@ -83,7 +83,7 @@ const {
     localExtractCompleted: LOCAL_EXTRACT
 } = FILE_OPERATION_NOTIFICATION_TEXTS;
 
-export const FILE_OPERATION_COMPLETED_MESSAGES = Object.freeze({
+const FILE_OPERATION_COMPLETED_MESSAGES = Object.freeze({
     UPLOAD,
     DOWNLOAD,
     REMOTE_MKDIR,
@@ -98,3 +98,5 @@ export const FILE_OPERATION_COMPLETED_MESSAGES = Object.freeze({
     LOCAL_DELETE,
     LOCAL_EXTRACT
 } as const);
+
+export { FILE_OPERATION_NOTIFICATION_TEXTS, FILE_OPERATION_COMPLETED_MESSAGES };

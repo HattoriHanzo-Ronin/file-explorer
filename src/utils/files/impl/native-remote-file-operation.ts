@@ -146,9 +146,9 @@ export default class NativeRemoteFileOperation implements RemoteFileOperation {
      * @returns Listener cleanup
      */
     addChangeListener(listener: (operation: FileOperationSnapshot) => void) {
-        const subscription = this.eventEmitter.addListener("FileOperationChanged", (operation) =>
-            listener(operation as unknown as FileOperationSnapshot)
-        );
+        const subscription = this.eventEmitter.addListener("FileOperationChanged", (operation) => {
+            return listener(operation as unknown as FileOperationSnapshot);
+        });
         return () => subscription.remove();
     }
 }

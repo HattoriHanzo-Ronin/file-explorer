@@ -154,11 +154,13 @@ export default function UserMenu(props: UserMenuProps) {
                             }}
                             autoFocus
                         />
-                        {usernameErrors.username?.map((message) => (
-                            <Text key={message} style={[validationError, { color: theme.danger }]}>
-                                {message}
-                            </Text>
-                        ))}
+                        {usernameErrors.username?.map((message) => {
+                            return (
+                                <Text key={message} style={[validationError, { color: theme.danger }]}>
+                                    {message}
+                                </Text>
+                            );
+                        })}
                     </>
                 ) : (
                     <>
@@ -181,11 +183,13 @@ export default function UserMenu(props: UserMenuProps) {
                                 />
                             </Pressable>
                         </View>
-                        {passwordErrors.currentPassword?.map((message) => (
-                            <Text key={message} style={[validationError, { color: theme.danger }]}>
-                                {message}
-                            </Text>
-                        ))}
+                        {passwordErrors.currentPassword?.map((message) => {
+                            return (
+                                <Text key={message} style={[validationError, { color: theme.danger }]}>
+                                    {message}
+                                </Text>
+                            );
+                        })}
                         <Text style={[fieldLabel, { color: theme.text }]}>Nueva contraseña:</Text>
                         <View style={[passwordField, { borderBottomColor: theme.border }]}>
                             <TextInput
@@ -207,11 +211,13 @@ export default function UserMenu(props: UserMenuProps) {
                                 />
                             </Pressable>
                         </View>
-                        {passwordErrors.newPassword?.map((message) => (
-                            <Text key={message} style={[validationError, { color: theme.danger }]}>
-                                {message}
-                            </Text>
-                        ))}
+                        {passwordErrors.newPassword?.map((message) => {
+                            return (
+                                <Text key={message} style={[validationError, { color: theme.danger }]}>
+                                    {message}
+                                </Text>
+                            );
+                        })}
                     </>
                 )}
             </AppDialog>

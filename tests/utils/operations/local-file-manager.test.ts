@@ -68,7 +68,10 @@ describe("LocalFileManager", () => {
             success: true,
             data: [{ path: "/storage/docs", entries: [] }]
         });
-        expect(localFileOperation.tryCreateDirectory).toHaveBeenCalledWith({ destination: "/storage/docs", name: "Report" });
+        expect(localFileOperation.tryCreateDirectory).toHaveBeenCalledWith({
+            destination: "/storage/docs",
+            name: "Report"
+        });
         expect(localFileOperation.createDirectory).not.toHaveBeenCalled();
     });
 
@@ -77,8 +80,8 @@ describe("LocalFileManager", () => {
         localFileOperation.readDir.mockResolvedValue([]);
         localFileOperation.tryCreateDirectory.mockResolvedValue(false);
         localFileOperation.createDirectory.mockImplementation(async () => {
-            void Promise.resolve().then(() =>
-                listener()({
+            void Promise.resolve().then(() => {
+                return listener()({
                     id: "mkdir-1",
                     operation: "LOCAL_MKDIR",
                     status: "COMPLETED",
@@ -88,8 +91,8 @@ describe("LocalFileManager", () => {
                     remoteDir: "",
                     destinationDir: "",
                     localDir: "/storage/docs"
-                })
-            );
+                });
+            });
             return "mkdir-1";
         });
         await expect(manager.createDirectory({ rootPath: "/storage", dir: "docs", name: "Report" })).resolves.toEqual({
@@ -102,7 +105,10 @@ describe("LocalFileManager", () => {
     it("rejects invalid names and unchanged renames before starting an operation", async () => {
         const { localFileOperation, manager } = createManager();
         const invalid = await manager.createDirectory({ rootPath: "/storage", dir: " ", name: "bad/name" });
-        const unchanged = await manager.rename({ entry: { path: "/storage/report.txt", type: "file" }, name: " report.txt " });
+        const unchanged = await manager.rename({
+            entry: { path: "/storage/report.txt", type: "file" },
+            name: " report.txt "
+        });
         expect(invalid.success).toBe(false);
         expect(unchanged.success).toBe(false);
         if (!invalid.success && !unchanged.success) {
@@ -137,8 +143,8 @@ describe("LocalFileManager", () => {
             localDir: "/storage/docs"
         });
         localFileOperation.startDelete.mockImplementation(async () => {
-            void Promise.resolve().then(() =>
-                listener()({
+            void Promise.resolve().then(() => {
+                return listener()({
                     id: "delete-1",
                     operation: "LOCAL_DELETE",
                     status: "COMPLETED",
@@ -148,8 +154,8 @@ describe("LocalFileManager", () => {
                     remoteDir: "",
                     destinationDir: "",
                     localDir: "/storage/docs"
-                })
-            );
+                });
+            });
             return "delete-1";
         });
         await expect(manager.delete([{ path: "/storage/docs/a.txt", type: "file" }])).resolves.toEqual({

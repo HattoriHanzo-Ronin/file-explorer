@@ -34,9 +34,9 @@ export default class NativeSharing implements Sharing {
 
     /** Adds a listener for files received while the app is active */
     addReceivedFilesListener(listener: (files: SharedFile[]) => void) {
-        const subscription = this.eventEmitter.addListener("SharedFilesReceived", (files) =>
-            listener(files as SharedFile[])
-        );
+        const subscription = this.eventEmitter.addListener("SharedFilesReceived", (files) => {
+            return listener(files as SharedFile[]);
+        });
         return () => subscription.remove();
     }
 

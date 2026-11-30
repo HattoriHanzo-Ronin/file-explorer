@@ -69,22 +69,24 @@ export default class NativeLocalFileOperation implements LocalFileOperation {
 
     /** Adds a removable storage change listener */
     addStorageRootsChangeListener(listener: (roots: StorageRoot[]) => void) {
-        const subscription = this.storageVolumeEmitter.addListener("StorageVolumesChanged", (roots) =>
-            listener(roots as unknown as StorageRoot[])
-        );
+        const subscription = this.storageVolumeEmitter.addListener("StorageVolumesChanged", (roots) => {
+            return listener(roots as unknown as StorageRoot[]);
+        });
         return () => subscription.remove();
     }
 
     /** Returns the entries in a local directory */
     async readDir(path: string) {
         const entries = await this.module.readDir(path);
-        return entries.map(({ isDirectory, mtime, name, path: entryPath, size }) => ({
-            name,
-            path: entryPath,
-            size,
-            ...(mtime > 0 ? { mtime: new Date(mtime) } : {}),
-            isDirectory: () => isDirectory
-        }));
+        return entries.map(({ isDirectory, mtime, name, path: entryPath, size }) => {
+            return {
+                name,
+                path: entryPath,
+                size,
+                ...(mtime > 0 ? { mtime: new Date(mtime) } : {}),
+                isDirectory: () => isDirectory
+            };
+        });
     }
 
     /**
@@ -201,9 +203,9 @@ export default class NativeLocalFileOperation implements LocalFileOperation {
      * @returns Listener cleanup
      */
     addChangeListener(listener: (operation: FileOperationSnapshot) => void) {
-        const subscription = this.eventEmitter.addListener("FileOperationChanged", (operation) =>
-            listener(operation as unknown as FileOperationSnapshot)
-        );
+        const subscription = this.eventEmitter.addListener("FileOperationChanged", (operation) => {
+            return listener(operation as unknown as FileOperationSnapshot);
+        });
         return () => subscription.remove();
     }
 

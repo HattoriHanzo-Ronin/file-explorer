@@ -16,7 +16,7 @@ export interface ThemeColors {
     danger: string;
 }
 
-export const DARK_THEME: ThemeColors = {
+const DARK_THEME: ThemeColors = {
     background: "#0b0e0d",
     header: "#0e1211",
     surface: "rgba(14, 18, 17, 0.88)",
@@ -29,7 +29,7 @@ export const DARK_THEME: ThemeColors = {
     danger: "#c8737c"
 };
 
-export const LIGHT_THEME: ThemeColors = {
+const LIGHT_THEME: ThemeColors = {
     background: "#eef2ef",
     header: "#fafcfa",
     surface: "rgba(250, 252, 250, 0.9)",
@@ -42,12 +42,10 @@ export const LIGHT_THEME: ThemeColors = {
     danger: "#a65d66"
 };
 
-export const COMMON_STYLES = {
+const COMMON_STYLES = {
     dark: createCommonStyles(DARK_THEME, "dark"),
     light: createCommonStyles(LIGHT_THEME, "light")
 };
-
-export const COMMON = COMMON_STYLES.dark;
 
 function createCommonStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
@@ -94,3 +92,5 @@ function createCommonStyles(theme: ThemeColors, mode: ThemeMode) {
         explorerContent: { flex: 1, padding: 8 }
     });
 }
+
+export { DARK_THEME, LIGHT_THEME, COMMON_STYLES };

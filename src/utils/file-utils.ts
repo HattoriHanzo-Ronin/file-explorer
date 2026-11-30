@@ -79,7 +79,9 @@ export default class FileUtils {
         const { name, field, currentName } = params;
         const normalizedName = name.trim();
         const message =
-            currentName === normalizedName ? "El nuevo nombre debe ser diferente" : FileUtils.validateName(normalizedName);
+            currentName === normalizedName
+                ? "El nuevo nombre debe ser diferente"
+                : FileUtils.validateName(normalizedName);
         return message ? { code: "VALIDATION_ERROR", message, details: [{ field, message }] } : undefined;
     }
 
@@ -91,9 +93,9 @@ export default class FileUtils {
      */
     static hashDirectory(entries: FileSystemEntry[]): string {
         const source = entries
-            .map(({ isDirectory, mtime, name, size }) =>
-                [name, size, mtime?.getTime() ?? 0, isDirectory() ? "dir" : "file"].join(":")
-            )
+            .map(({ isDirectory, mtime, name, size }) => {
+                return [name, size, mtime?.getTime() ?? 0, isDirectory() ? "dir" : "file"].join(":");
+            })
             .sort()
             .join("|");
         let hash = 5381;

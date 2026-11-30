@@ -1,7 +1,7 @@
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { DATABASE_KEYS } from "../constants/database";
-import { API_URL } from "../constants/api";
+import API_URL from "../constants/api";
 import { STORAGE_ROOT_NAMES } from "../constants/storage-roots";
 import { THUMBNAIL_CACHE } from "../constants/thumbnails";
 import type { ApiRequestOptions, ApiResponse } from "../types/api-response";
@@ -209,9 +209,9 @@ export default function OperationProvider(props: PropsWithChildren) {
         }
 
         const rootPaths = [localFileOperation.internalRoot.path, ...externalRoots.map(({ path }) => path)];
-        setModifyLocalFile((items) =>
-            items.filter(({ path: itemPath }) => rootPaths.some((path) => itemPath.startsWith(`${path}/`)))
-        );
+        setModifyLocalFile((items) => {
+            return items.filter(({ path: itemPath }) => rootPaths.some((path) => itemPath.startsWith(`${path}/`)));
+        });
     }, [
         activeStorageRoot,
         externalRoots,
@@ -288,17 +288,15 @@ export default function OperationProvider(props: PropsWithChildren) {
         };
     }, [apiUtils, executeApiRequest, isAuthenticated, isFtpSocketActive]);
 
-    useEffect(
-        () =>
-            apiUtils.addSocketReconnectListener(() => {
-                if (!isAuthenticated || !isFtpSocketActive || AppState.currentState !== "active") {
-                    return;
-                }
+    useEffect(() => {
+        return apiUtils.addSocketReconnectListener(() => {
+            if (!isAuthenticated || !isFtpSocketActive || AppState.currentState !== "active") {
+                return;
+            }
 
-                void executeApiRequest((client) => client.refreshSocketSession(), { isBackground: true });
-            }),
-        [apiUtils, executeApiRequest, isAuthenticated, isFtpSocketActive]
-    );
+            void executeApiRequest((client) => client.refreshSocketSession(), { isBackground: true });
+        });
+    }, [apiUtils, executeApiRequest, isAuthenticated, isFtpSocketActive]);
 
     if (!isInitialized) {
         return null;

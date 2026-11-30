@@ -15,7 +15,7 @@ module.exports = defineConfig([
             "no-unused-vars": "warn",
             "no-void": "off",
             "consistent-return": "warn",
-            "arrow-body-style": ["warn", "as-needed"]
+            "arrow-body-style": "off"
         }
     },
     {

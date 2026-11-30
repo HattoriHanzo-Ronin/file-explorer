@@ -2,7 +2,7 @@ import { Ionicons } from "@react-native-vector-icons/ionicons";
 import { useRef, type ComponentRef } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { useTheme } from "./theme-provider";
-import { APP_STYLES } from "../styles/app/style";
+import APP_STYLES from "../styles/app/style";
 import type { BreadcrumbProps } from "../types/components";
 
 export default function Breadcrumb(props: BreadcrumbProps) {
@@ -31,23 +31,25 @@ export default function Breadcrumb(props: BreadcrumbProps) {
                             )}
                         </Text>
                     </Pressable>
-                    {paths.map((path, index) => (
-                        <Pressable
-                            key={`${path}${index}`}
-                            onPress={() => {
-                                if (index !== paths.length - 1) {
-                                    onNavigate(paths.slice(0, index + 1).join("/"));
-                                }
-                            }}
-                        >
-                            <Text style={app.breadcrumbText}>
-                                {path}{" "}
-                                {index !== paths.length - 1 && (
-                                    <Ionicons name="chevron-forward-outline" color={theme.text} size={10} />
-                                )}
-                            </Text>
-                        </Pressable>
-                    ))}
+                    {paths.map((path, index) => {
+                        return (
+                            <Pressable
+                                key={`${path}${index}`}
+                                onPress={() => {
+                                    if (index !== paths.length - 1) {
+                                        onNavigate(paths.slice(0, index + 1).join("/"));
+                                    }
+                                }}
+                            >
+                                <Text style={app.breadcrumbText}>
+                                    {path}{" "}
+                                    {index !== paths.length - 1 && (
+                                        <Ionicons name="chevron-forward-outline" color={theme.text} size={10} />
+                                    )}
+                                </Text>
+                            </Pressable>
+                        );
+                    })}
                 </View>
             </ScrollView>
         </View>
