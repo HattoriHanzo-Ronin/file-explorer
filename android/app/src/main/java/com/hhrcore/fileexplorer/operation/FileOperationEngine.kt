@@ -125,9 +125,9 @@ class FileOperationEngine(
         } catch (error: Throwable) {
             Log.e(LOG_TAG, "File operation ${record.id} (${record.operation}) failed", error)
             record.status = if (cancelled.contains(record.id)) FileOperationRecord.STATUS_CANCELLED else FileOperationRecord.STATUS_FAILED
-            record.error = when {
-                error is ApiException -> error.apiError
-                error is RemoteConnectionException && record.status == FileOperationRecord.STATUS_FAILED -> {
+            record.error = (error as? ApiException)?.apiError ?: when {
+                record.status != FileOperationRecord.STATUS_FAILED -> null
+                error is RemoteConnectionException || (error is ApiException && error.status in 502..504) -> {
                     JSONObject().put("code", "NETWORK_ERROR").put(
                         "message", record.notificationTexts.optString("serverConnection", record.notificationTexts.optString("failed"))
                     )
@@ -1423,7 +1423,7 @@ class FileOperationEngine(
         }
     }
 
-    private class ApiException(body: String?, status: Int) : RuntimeException() {
+    private class ApiException(body: String?, val status: Int) : RuntimeException() {
         val apiError = runCatching {
             JSONObject(body.orEmpty()).takeIf { error -> error.opt("code") is String && error.opt("message") is String }
         }.getOrNull()

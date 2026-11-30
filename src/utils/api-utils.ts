@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from "axios";
 import { FILE_OPERATION_NOTIFICATION_TEXTS } from "../constants/file-operations";
-import type { ApiError } from "../types/api-error";
+import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
 import type { ApiResponse } from "../types/api-response";
 import type {
     LoginRequest,
@@ -582,34 +582,66 @@ export default class ApiUtils {
         } catch (err) {
             const { failed, serverConnection } = FILE_OPERATION_NOTIFICATION_TEXTS;
             let error: ApiError = { code: "FILE_OPERATION_FAILED", message: failed };
-            if (isAxiosError<ApiError>(err)) {
+            if (isAxiosError<unknown>(err)) {
                 if (err.response) {
-                    const { data } = err.response;
-                    if (
-                        typeof data === "object" &&
-                        data !== null &&
-                        typeof data.code === "string" &&
-                        typeof data.message === "string"
-                    ) {
-                        error = data;
+                    const { data, status } = err.response;
+                    const apiError = this.readApiError(data);
+                    if (apiError) {
+                        error = apiError;
+                    } else if ([502, 503, 504].includes(status)) {
+                        error = { code: "NETWORK_ERROR", message: serverConnection };
                     }
                 } else if (
                     ["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"].includes(err.code ?? "")
                 ) {
                     error = { code: "NETWORK_ERROR", message: serverConnection };
                 }
-            } else if (
-                typeof err === "object" &&
-                err !== null &&
-                "code" in err &&
-                typeof err.code === "string" &&
-                "message" in err &&
-                typeof err.message === "string"
-            ) {
-                error = err as ApiError;
+            } else {
+                error = this.readApiError(err) ?? error;
             }
 
             return { success: false, error };
         }
+    }
+
+    private readApiError(body: unknown): ApiError | undefined {
+        let value = body;
+        if (typeof value === "string") {
+            try {
+                value = JSON.parse(value);
+            } catch {
+                return undefined;
+            }
+        }
+
+        if (
+            typeof value !== "object" ||
+            value === null ||
+            !("code" in value) ||
+            typeof value.code !== "string" ||
+            !("message" in value) ||
+            typeof value.message !== "string"
+        ) {
+            return undefined;
+        }
+
+        const { code, message } = value;
+        if (!("details" in value) || !Array.isArray(value.details)) {
+            return { code, message };
+        }
+
+        const details = value.details.filter((detail: unknown): detail is ApiValidationErrorDetail => {
+            if (
+                typeof detail !== "object" ||
+                detail === null ||
+                !("message" in detail) ||
+                typeof detail.message !== "string"
+            ) {
+                return false;
+            }
+
+            return !("field" in detail) || detail.field === undefined || typeof detail.field === "string";
+        });
+        return { code, message, details };
     }
 }

@@ -293,26 +293,56 @@ describe("ApiUtils", () => {
         });
     });
 
-    it("preserves a structured API error in a gateway response", async () => {
+    it.each(["object", "text"])("preserves the SFTP error in an HTTP 503 response received as %s", async (format) => {
         const { apiUtils } = createApiUtils();
         const error = {
-            code: "FTP_DIR_FAILED",
-            message: "Error al listar el directorio",
-            details: [{ message: "El servicio SFTP no está disponible" }]
+            code: "FTP_POOL_RESTORE_FAILED",
+            message: "Servidor desconectado"
         };
-        jest.mocked(axios.get).mockRejectedValue({ response: { status: 502, data: error } });
+        const data = format === "text" ? JSON.stringify(error) : error;
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 503, data } });
         jest.mocked(isAxiosError).mockReturnValue(true);
         await expect(apiUtils.getDirectory()).resolves.toEqual({ success: false, error });
     });
 
-    it.each([500, 502, 503, 504])("uses a generic error for an unstructured HTTP %s response", async (status) => {
+    it.each([502, 503, 504])("reports an unavailable API for an unstructured gateway response %s", async (status) => {
         const { apiUtils } = createApiUtils();
-        jest.mocked(axios.get).mockRejectedValue({ response: { status, data: "Unexpected response" } });
+        const response = { status, data: "Upstream unavailable" };
+        jest.mocked(axios.get).mockRejectedValue({ response });
+        jest.mocked(axios.post).mockRejectedValue({ response });
+        jest.mocked(isAxiosError).mockReturnValue(true);
+        const unavailable = {
+            success: false,
+            error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
+        };
+        await expect(apiUtils.getDirectory()).resolves.toEqual(unavailable);
+        await expect(apiUtils.login({ username: "user", password: "secret" })).resolves.toEqual(unavailable);
+    });
+
+    it("uses a generic error for an unstructured HTTP 500 response", async () => {
+        const { apiUtils } = createApiUtils();
+        jest.mocked(axios.get).mockRejectedValue({ response: { status: 500, data: "Unexpected response" } });
         jest.mocked(isAxiosError).mockReturnValue(true);
         await expect(apiUtils.getDirectory()).resolves.toEqual({
             success: false,
             error: { code: "FILE_OPERATION_FAILED", message: "No se pudo completar la operación" }
         });
+    });
+
+    it("preserves the API interruption and resume details returned by a native operation", async () => {
+        const { apiUtils, remoteFileManager } = createApiUtils();
+        const error = {
+            code: "FTP_MOVE_INTERRUPTED",
+            message: "Servidor desconectado",
+            details: [{ message: "La operación se reanudará al reconectar." }]
+        };
+        remoteFileManager.move.mockResolvedValue({ success: false, error });
+        await expect(apiUtils.moveEntries({ dir: "source", destination: "target", entries: ENTRIES })).resolves.toEqual(
+            {
+                success: false,
+                error
+            }
+        );
     });
 
     it.each(["createDirectory", "rename"] as const)("updates the version from %s results", async (operation) => {
