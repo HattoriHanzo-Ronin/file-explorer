@@ -82,6 +82,7 @@ class FileOperationEngine(
             LocalPathLocks.acquire(record.id, localClaims(record)) { checkCancelled(record.id) }
             record.status = FileOperationRecord.STATUS_RUNNING
             persist(record)
+            val thumbnailUpdates = mutableListOf<() -> Unit>()
             val mediaPaths = when (record.operation) {
                 FileOperationRecord.OPERATION_UPLOAD -> {
                     upload(record, requireToken(accessToken))
@@ -104,10 +105,10 @@ class FileOperationEngine(
                     AtomicFiles.reserve(File(record.request.getString("destination")), record.request.getString("name"), true, record.id)
                     MediaIndexChange()
                 }
-                FileOperationRecord.OPERATION_LOCAL_RENAME -> localRename(record)
-                FileOperationRecord.OPERATION_LOCAL_COPY -> localCopyMove(record, false)
-                FileOperationRecord.OPERATION_LOCAL_MOVE -> localCopyMove(record, true)
-                FileOperationRecord.OPERATION_LOCAL_DELETE -> localDelete(record)
+                FileOperationRecord.OPERATION_LOCAL_RENAME -> localRename(record, thumbnailUpdates)
+                FileOperationRecord.OPERATION_LOCAL_COPY -> localCopyMove(record, false, thumbnailUpdates)
+                FileOperationRecord.OPERATION_LOCAL_MOVE -> localCopyMove(record, true, thumbnailUpdates)
+                FileOperationRecord.OPERATION_LOCAL_DELETE -> localDelete(record, thumbnailUpdates)
                 FileOperationRecord.OPERATION_LOCAL_EXTRACT -> localExtract(record)
                 else -> throw IllegalArgumentException("Operación de archivos no válida")
             }
@@ -122,10 +123,23 @@ class FileOperationEngine(
                 throw error
             }
             mediaIndex.scan(mediaPaths)
+            for (update in thumbnailUpdates) {
+                runCatching(update).onFailure {
+                    Log.w(LOG_TAG, "Could not update thumbnails for completed operation ${record.id}", it)
+                }
+            }
         } catch (error: Throwable) {
-            Log.e(LOG_TAG, "File operation ${record.id} (${record.operation}) failed", error)
-            record.status = if (cancelled.contains(record.id)) FileOperationRecord.STATUS_CANCELLED else FileOperationRecord.STATUS_FAILED
-            record.error = (error as? ApiException)?.apiError ?: when {
+            record.status = if (cancelled.contains(record.id)) {
+                FileOperationRecord.STATUS_CANCELLED
+            } else {
+                FileOperationRecord.STATUS_FAILED
+            }
+            val apiError = (error as? ApiException)?.apiError
+            if (record.status == FileOperationRecord.STATUS_FAILED && apiError?.optString("code") != "VALIDATION_FAILED") {
+                Log.e(LOG_TAG, "File operation ${record.id} (${record.operation}) failed", error)
+            }
+
+            record.error = apiError ?: when {
                 record.status != FileOperationRecord.STATUS_FAILED -> null
                 error is RemoteConnectionException || (error is ApiException && error.status in 502..504) -> {
                     JSONObject().put("code", "NETWORK_ERROR").put(
@@ -584,32 +598,32 @@ class FileOperationEngine(
         return claims
     }
 
-    private fun localRename(record: FileOperationRecord): MediaIndexChange {
+    private fun localRename(record: FileOperationRecord, thumbnailUpdates: MutableList<() -> Unit>): MediaIndexChange {
         val source = File(record.request.getString("source"))
         val sourceMediaPaths = mediaIndex.paths(source)
-        val snapshot = runCatching { thumbnailCache.snapshot(source) }
-            .onFailure { Log.w(LOG_TAG, "Could not snapshot thumbnails before rename", it) }
-            .getOrDefault(emptyList())
+        val snapshot = snapshotThumbnails(source)
         val target = AtomicFiles.rename(
             source,
             source.parentFile ?: throw IllegalArgumentException("Ruta no válida"),
             record.request.getString("name"),
             record.id
         )
-        runCatching { thumbnailCache.move(snapshot, source, target) }
-            .onFailure { Log.w(LOG_TAG, "Could not update thumbnails after rename", it) }
+        thumbnailUpdates.add { thumbnailCache.move(snapshot, source, target) }
         return MediaIndexChange(sourceMediaPaths, listOf(target))
     }
 
-    private fun localCopyMove(record: FileOperationRecord, move: Boolean): MediaIndexChange {
+    private fun localCopyMove(
+        record: FileOperationRecord,
+        move: Boolean,
+        thumbnailUpdates: MutableList<() -> Unit>
+    ): MediaIndexChange {
         val request = record.request
         val sources = request.getJSONArray("sources")
         val destination = File(request.getString("destination"))
         validateLocalDestination(sources, destination)
         val totalSize = (0 until sources.length()).sumOf { fileSize(File(sources.getString(it))) }
         val trackEntries = totalSize == 0L
-        val thumbnailsBySource = mutableMapOf<String, List<ThumbnailSnapshot>>()
-        val targetsBySource = mutableMapOf<String, File>()
+        val targets = mutableListOf<File>()
         val sourceMediaPaths = mutableListOf<String>()
         record.totalBytes = if (trackEntries) sources.length().toLong() else totalSize
         persist(record)
@@ -620,13 +634,16 @@ class FileOperationEngine(
                 sourceMediaPaths.addAll(mediaIndex.paths(source))
             }
 
-            val thumbnailSnapshot = thumbnailCache.snapshot(source)
-            thumbnailsBySource[source.absolutePath] = thumbnailSnapshot
+            val thumbnailSnapshot = snapshotThumbnails(source)
             val target = reserveOwnedPath(record, destination, source.name, source.isDirectory)
             copyLocal(record, source, target)
-            targetsBySource[source.absolutePath] = target
-            if (!move) {
-                thumbnailCache.copy(thumbnailSnapshot, target)
+            targets.add(target)
+            thumbnailUpdates.add {
+                if (move) {
+                    thumbnailCache.move(thumbnailSnapshot, source, target)
+                } else {
+                    thumbnailCache.copy(thumbnailSnapshot, target)
+                }
             }
 
             if (trackEntries) {
@@ -650,19 +667,15 @@ class FileOperationEngine(
                     throw IllegalStateException("No se pudo eliminar ${source.path}")
                 }
             }
-
-            for (index in 0 until sources.length()) {
-                val source = File(sources.getString(index))
-                thumbnailCache.move(
-                    thumbnailsBySource[source.absolutePath].orEmpty(),
-                    source,
-                    requireNotNull(targetsBySource[source.absolutePath])
-                )
-            }
         }
 
-        return MediaIndexChange(if (move) sourceMediaPaths else emptyList(), targetsBySource.values.toList())
+        return MediaIndexChange(if (move) sourceMediaPaths else emptyList(), targets)
     }
+
+    private fun snapshotThumbnails(source: File): List<ThumbnailSnapshot> =
+        runCatching { thumbnailCache.snapshot(source) }
+            .onFailure { Log.w(LOG_TAG, "Could not snapshot thumbnails for ${source.path}", it) }
+            .getOrDefault(emptyList())
 
     private fun deleteMoveSource(source: File): Boolean {
         repeat(MOVE_DELETE_ATTEMPTS) { attempt ->
@@ -734,7 +747,7 @@ class FileOperationEngine(
         }
     }
 
-    private fun localDelete(record: FileOperationRecord): MediaIndexChange {
+    private fun localDelete(record: FileOperationRecord, thumbnailUpdates: MutableList<() -> Unit>): MediaIndexChange {
         val sources = record.request.getJSONArray("sources")
         val sourceMediaPaths = mutableListOf<String>()
         record.totalBytes = sources.length().toLong()
@@ -745,10 +758,12 @@ class FileOperationEngine(
             sourceMediaPaths.addAll(paths)
             record.mediaPaths.addAll(paths)
             persist(record)
-            val thumbnailSnapshot = thumbnailCache.snapshot(source)
+            val thumbnailSnapshot = snapshotThumbnails(source)
             deleteLocal(record, source)
-            thumbnailCache.delete(thumbnailSnapshot)
-            thumbnailCache.deletePath(source.absolutePath)
+            thumbnailUpdates.add {
+                thumbnailCache.delete(thumbnailSnapshot)
+                thumbnailCache.deletePath(source.absolutePath)
+            }
             record.bytesTransferred = (index + 1).toLong()
             persist(record)
         }
@@ -1015,7 +1030,7 @@ class FileOperationEngine(
             record.moveCommitStarted = false
             record.moveRollbackRestored = false
         }.onFailure { error ->
-            Log.e(LOG_TAG, "No se pudo revertir el movimiento ${record.id}", error)
+            Log.e(LOG_TAG, "Could not roll back move ${record.id}", error)
         }
     }
 
@@ -1361,7 +1376,8 @@ class FileOperationEngine(
 
     private fun persist(record: FileOperationRecord): Unit {
         store.save(record)
-        onChange(record)
+        runCatching { onChange(record) }
+            .onFailure { Log.w(LOG_TAG, "Could not publish operation update for ${record.id}", it) }
     }
 
     private fun checkCancelled(id: String): Unit {
