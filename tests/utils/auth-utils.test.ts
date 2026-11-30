@@ -184,6 +184,42 @@ describe("AuthUtils", () => {
         expect(UiUtils.showMessage).not.toHaveBeenCalled();
     });
 
+    it("removes both local tokens when logout overlaps a refresh already writing them", async () => {
+        const { apiUtils, authUtils, setIsAuthenticated, storage } = createAuthUtils();
+        storage.get.mockResolvedValue({ refreshToken: "stored" });
+        apiUtils.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
+        apiUtils.logout.mockResolvedValue({ success: true, data: undefined });
+        let finishWrite!: () => void;
+        const pendingWrite = new Promise<void>((resolve) => {
+            finishWrite = resolve;
+        });
+        let startWrite!: () => void;
+        const writeStarted = new Promise<void>((resolve) => {
+            startWrite = resolve;
+        });
+        storage.set.mockImplementationOnce(() => {
+            startWrite();
+            return pendingWrite;
+        });
+
+        const sessionCleared = new Promise<boolean>((resolve) => {
+            setIsAuthenticated.mockImplementationOnce(resolve);
+        });
+        const refresh = authUtils.restoreSession();
+        await writeStarted;
+        const logout = authUtils.logout();
+
+        await expect(sessionCleared).resolves.toBe(false);
+        expect(storage.delete).not.toHaveBeenCalled();
+        finishWrite();
+
+        await expect(refresh).resolves.toBe(false);
+        await logout;
+        expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.accessToken);
+        expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
+        expect(setIsAuthenticated).not.toHaveBeenCalledWith(true);
+    });
+
     it("refreshes an expired access token before retrying logout", async () => {
         const { apiUtils, authUtils, storage } = createAuthUtils();
         const refreshToken = { refreshToken: "stored" };
