@@ -2,6 +2,7 @@ package com.hhrcore.fileexplorer.operation
 
 import android.content.Context
 import android.media.MediaScannerConnection
+import android.util.Log
 import java.io.File
 
 /**
@@ -54,7 +55,12 @@ class MediaIndex(context: Context) {
             return
         }
 
-        Thread { scanPaths(change.removedPaths + change.createdFiles.flatMap(::paths)) }.start()
+        runCatching {
+            Thread {
+                runCatching { scanPaths(change.removedPaths + change.createdFiles.flatMap(::paths)) }
+                    .onFailure { Log.w(LOG_TAG, "Could not scan media paths", it) }
+            }.start()
+        }.onFailure { Log.w(LOG_TAG, "Could not schedule media scan", it) }
     }
 
     private fun scanPaths(paths: Collection<String>): Unit {
@@ -64,5 +70,9 @@ class MediaIndex(context: Context) {
         }
 
         MediaScannerConnection.scanFile(context, files.toTypedArray(), null, null)
+    }
+
+    private companion object {
+        const val LOG_TAG = "MediaIndex"
     }
 }

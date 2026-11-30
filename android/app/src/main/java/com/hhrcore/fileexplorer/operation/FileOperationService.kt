@@ -20,6 +20,7 @@ import com.hhrcore.fileexplorer.operation.store.OperationStore
 import com.hhrcore.fileexplorer.thumbnail.cache.ThumbnailCache
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import org.json.JSONObject
 
 /**
@@ -41,6 +42,7 @@ class FileOperationService : Service() {
     private var notificationScheduled = false
     private var foregroundId: String? = null
     private var latestStartId = 0
+    private var destroyed = false
     private lateinit var store: OperationStore
     private lateinit var engine: FileOperationEngine
     private lateinit var thumbnailCache: ThumbnailCache
@@ -53,6 +55,10 @@ class FileOperationService : Service() {
         engine = dependencies.createFileOperationEngine(store, { record ->
             val snapshot = FileOperationRecord.fromJson(JSONObject(record.toJson().toString()))
             handler.post {
+                if (destroyed) {
+                    return@post
+                }
+
                 records[snapshot.id] = snapshot
                 if (snapshot.status == FileOperationRecord.STATUS_PENDING || snapshot.status == FileOperationRecord.STATUS_RUNNING) {
                     enqueueNotification(snapshot)
@@ -98,16 +104,28 @@ class FileOperationService : Service() {
                 }
                 val snapshot = FileOperationRecord.fromJson(JSONObject(record.toJson().toString()))
                 OperationRegistry.markInactive(id)
-                handler.post { finishOperation(snapshot) }
+                handler.post {
+                    if (!destroyed) {
+                        finishOperation(snapshot)
+                    }
+                }
             }
         }
         return START_NOT_STICKY
     }
 
     override fun onDestroy() {
-        executor.shutdownNow()
-        store.close()
-        thumbnailCache.close()
+        destroyed = true
+        handler.removeCallbacksAndMessages(null)
+        executor.shutdown()
+        Thread {
+            executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS)
+            try {
+                store.close()
+            } finally {
+                thumbnailCache.close()
+            }
+        }.start()
         super.onDestroy()
     }
 
