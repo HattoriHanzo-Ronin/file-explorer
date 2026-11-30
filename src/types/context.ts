@@ -35,6 +35,8 @@ export interface AppStateContextType {
     setLastLocalDir: Dispatch<SetStateAction<string>>;
     ftpDirectory: FtpDirectoryState;
     setFtpDirectory: Dispatch<SetStateAction<FtpDirectoryState>>;
+    pendingFtpDir: string | null;
+    setPendingFtpDir: Dispatch<SetStateAction<string | null>>;
     localDirectory: LocalDirectoryState;
     setLocalDirectory: Dispatch<SetStateAction<LocalDirectoryState>>;
     pendingLocalUpload: boolean;

@@ -1,12 +1,12 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { View } from "react-native";
 import { useAppContext } from "../../../components/app-context-provider";
 import { useOperationContext } from "../../../components/operation-provider";
 import type { FtpEntry } from "../../../types/ftp";
-import type { ApiRequestOptions } from "../../../types/api-response";
 import type { FtpStackParamList } from "../../../types/navigation";
+import type { SocketNotification } from "../../../types/socket-session";
 import List from "../../../components/list";
 import LoadingWindow from "../../../components/loading-window";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -19,10 +19,12 @@ export default function Files() {
     const {
         ftpDirectory,
         isAuthenticated,
+        pendingFtpDir,
         pendingStorageLoad,
         setFtpDirectory,
         setModifyFtpFile,
         setFtpSelectionDir,
+        setPendingFtpDir,
         modifyFtpFile
     } = useAppContext();
     const { addFtpChangeListener, executeApiRequest, setFtpSocketActive } = useOperationContext();
@@ -33,20 +35,72 @@ export default function Files() {
     const isFocused = useIsFocused();
     const safeBottom = useSafeAreaInsets().bottom;
     const contentStyle = [common.explorerContent, { paddingBottom: safeBottom }];
+    const directoryRequest = useRef<number>(0);
+    const deferredChange = useRef<SocketNotification | null>(null);
 
     const loadDirectory = useCallback(
-        async (options: ApiRequestOptions) => {
-            const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(lastFtpDir), options);
-            if (result.success) {
-                setFtpDirectory((current) =>
-                    current.dir === lastFtpDir
-                        ? { ...current, content: result.data.entries, version: result.data.version }
-                        : current
-                );
+        async ({
+            dir,
+            isBackground,
+            isNavigation = false
+        }: {
+            dir: string;
+            isBackground: boolean;
+            isNavigation?: boolean;
+        }) => {
+            const request = directoryRequest.current + 1;
+            directoryRequest.current = request;
+            try {
+                const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(dir), {
+                    isBackground,
+                    showError: true
+                });
+                if (request !== directoryRequest.current) {
+                    return;
+                }
+
+                if (result.success) {
+                    const { entries: content, version } = result.data;
+                    setFtpDirectory((current) =>
+                        isNavigation || current.dir === dir ? { dir, content, version } : current
+                    );
+                    if (isNavigation) {
+                        setModifyFtpFile([]);
+                    }
+
+                    return;
+                }
+
+                if (result.error.code === "NETWORK_ERROR") {
+                    deferredChange.current = null;
+                    setFtpDirectory((current) => ({ ...current, content: [], version: "" }));
+                    setModifyFtpFile([]);
+                }
+            } finally {
+                if (isNavigation && request === directoryRequest.current) {
+                    setPendingFtpDir((current) => (current === dir ? null : current));
+                }
             }
         },
-        [executeApiRequest, lastFtpDir, setFtpDirectory]
+        [executeApiRequest, setFtpDirectory, setModifyFtpFile, setPendingFtpDir]
     );
+    const loadFocusedDirectory = useEffectEvent(() => {
+        const selectedStorage = pendingStorageLoad.current === "ftp";
+        if (selectedStorage) {
+            pendingStorageLoad.current = null;
+        }
+
+        if (pendingFtpDir === null) {
+            void loadDirectory({ dir: lastFtpDir, isBackground: !selectedStorage });
+        }
+    });
+    const refreshDeferredDirectory = useEffectEvent(() => {
+        const change = deferredChange.current;
+        deferredChange.current = null;
+        if (change?.dir === lastFtpDir && change.version !== ftpVersion) {
+            void loadDirectory({ dir: lastFtpDir, isBackground: true });
+        }
+    });
 
     useBackButtonEvent("ftp");
 
@@ -63,23 +117,43 @@ export default function Files() {
 
     useEffect(() => {
         if (isFocused && isAuthenticated) {
-            const selectedStorage = pendingStorageLoad.current === "ftp";
-            if (selectedStorage) {
-                pendingStorageLoad.current = null;
-            }
-
-            void loadDirectory({ isBackground: !selectedStorage, showError: true });
+            loadFocusedDirectory();
         }
-    }, [isAuthenticated, isFocused, loadDirectory, pendingStorageLoad]);
+
+        return () => {
+            directoryRequest.current++;
+            deferredChange.current = null;
+        };
+    }, [isAuthenticated, isFocused]);
+
+    useEffect(() => {
+        if (!isFocused || !isAuthenticated) {
+            return;
+        }
+
+        if (pendingFtpDir !== null) {
+            void loadDirectory({ dir: pendingFtpDir, isBackground: true, isNavigation: true });
+        } else {
+            refreshDeferredDirectory();
+        }
+    }, [isAuthenticated, isFocused, loadDirectory, pendingFtpDir]);
 
     useEffect(
         () =>
-            addFtpChangeListener(({ dir, version }) => {
-                if (dir === lastFtpDir && version !== ftpVersion) {
-                    void loadDirectory({ isBackground: true });
+            addFtpChangeListener((change) => {
+                const { dir, version } = change;
+                if (!isFocused || !isAuthenticated || dir !== lastFtpDir || version === ftpVersion) {
+                    return;
                 }
+
+                if (pendingFtpDir !== null) {
+                    deferredChange.current = change;
+                    return;
+                }
+
+                void loadDirectory({ dir, isBackground: true });
             }),
-        [addFtpChangeListener, ftpVersion, lastFtpDir, loadDirectory]
+        [addFtpChangeListener, ftpVersion, isAuthenticated, isFocused, lastFtpDir, loadDirectory, pendingFtpDir]
     );
 
     return (
@@ -91,12 +165,8 @@ export default function Files() {
                     dirContent={ftpDirContent}
                     doubleTapAction={(name: string, type: FtpEntry["type"]) => {
                         if (type === "DIR") {
-                            setFtpDirectory((current) => ({
-                                ...current,
-                                dir: current.dir === " " ? name : `${current.dir}/${name}`,
-                                content: [],
-                                version: ""
-                            }));
+                            setPendingFtpDir(lastFtpDir === " " ? name : `${lastFtpDir}/${name}`);
+                            return;
                         }
 
                         if (modifyFtpFile.length > 0) {

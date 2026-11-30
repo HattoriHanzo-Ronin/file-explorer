@@ -101,25 +101,17 @@ const AppHeader = (props: DrawerHeaderProps) => {
 
 const AppBreadcrumb = (props: { storage: StorageType }) => {
     const { storage } = props;
-    const {
-        ftpDirectory,
-        localDirectory,
-        modifyFtpFile,
-        modifyLocalFile,
-        setFtpDirectory,
-        setLocalDirectory,
-        setModifyFtpFile,
-        setModifyLocalFile
-    } = useAppContext();
+    const { ftpDirectory, localDirectory, modifyLocalFile, setLocalDirectory, setModifyLocalFile, setPendingFtpDir } =
+        useAppContext();
     const currentDir = storage === "ftp" ? ftpDirectory.dir : localDirectory.dir;
 
     function navigateTo(dir: string) {
-        if (storage === "ftp") {
-            if (modifyFtpFile.length > 0) {
-                setModifyFtpFile([]);
-            }
+        if (dir === currentDir) {
+            return;
+        }
 
-            setFtpDirectory((current) => ({ ...current, dir }));
+        if (storage === "ftp") {
+            setPendingFtpDir(dir);
             return;
         }
 
@@ -127,7 +119,7 @@ const AppBreadcrumb = (props: { storage: StorageType }) => {
             setModifyLocalFile([]);
         }
 
-        setLocalDirectory((current) => ({ ...current, dir }));
+        setLocalDirectory((current) => ({ ...current, dir, content: [] }));
     }
 
     return <Breadcrumb dir={currentDir} onNavigate={navigateTo} />;
