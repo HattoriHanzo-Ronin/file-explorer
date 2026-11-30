@@ -15,10 +15,6 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
-import java.net.ConnectException
-import java.net.SocketException
-import java.net.SocketTimeoutException
-import java.net.UnknownHostException
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.UUID
@@ -129,27 +125,14 @@ class FileOperationEngine(
         } catch (error: Throwable) {
             Log.e(LOG_TAG, "File operation ${record.id} (${record.operation}) failed", error)
             record.status = if (cancelled.contains(record.id)) FileOperationRecord.STATUS_CANCELLED else FileOperationRecord.STATUS_FAILED
-            record.error = (error as? ApiException)?.apiError ?: if (
-                record.status != FileOperationRecord.STATUS_CANCELLED &&
-                record.operation in setOf(
-                    FileOperationRecord.OPERATION_UPLOAD,
-                    FileOperationRecord.OPERATION_DOWNLOAD,
-                    FileOperationRecord.OPERATION_REMOTE_MKDIR,
-                    FileOperationRecord.OPERATION_REMOTE_RENAME,
-                    FileOperationRecord.OPERATION_REMOTE_MOVE,
-                    FileOperationRecord.OPERATION_REMOTE_COPY,
-                    FileOperationRecord.OPERATION_REMOTE_DELETE
-                ) && (error is ApiException && error.status in setOf(502, 503, 504) ||
-                    generateSequence(error) { it.cause }.any {
-                        it is RemoteConnectionException || it is ConnectException || it is UnknownHostException ||
-                            it is SocketTimeoutException || it is SocketException
-                    })
-            ) {
-                JSONObject().put("code", "NETWORK_ERROR").put(
-                    "message", record.notificationTexts.optString("serverConnection", record.notificationTexts.optString("failed"))
-                )
-            } else {
-                null
+            record.error = when {
+                error is ApiException -> error.apiError
+                error is RemoteConnectionException && record.status == FileOperationRecord.STATUS_FAILED -> {
+                    JSONObject().put("code", "NETWORK_ERROR").put(
+                        "message", record.notificationTexts.optString("serverConnection", record.notificationTexts.optString("failed"))
+                    )
+                }
+                else -> null
             }
             val paths = record.mediaPaths + mediaPathsForRecovery(record.createdPaths)
             try {
@@ -1440,9 +1423,9 @@ class FileOperationEngine(
         }
     }
 
-    private class ApiException(body: String?, val status: Int) : RuntimeException() {
+    private class ApiException(body: String?, status: Int) : RuntimeException() {
         val apiError = runCatching {
-            JSONObject(body.orEmpty()).takeIf { it.has("code") && it.has("message") }
+            JSONObject(body.orEmpty()).takeIf { error -> error.opt("code") is String && error.opt("message") is String }
         }.getOrNull()
 
         override val message = apiError?.optString("message") ?: "Error HTTP $status"
