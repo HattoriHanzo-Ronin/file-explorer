@@ -21,7 +21,8 @@ test.each([" ", "docs"])("opens the selected storage root from directory %j", as
         setFtpDirectory: jest.fn(),
         setLocalDirectory: jest.fn(),
         setModifyFtpFile: jest.fn(),
-        setModifyLocalFile: jest.fn()
+        setModifyLocalFile: jest.fn(),
+        setPendingFtpDir: jest.fn()
     };
     const navigation = { closeDrawer: jest.fn(), navigate: jest.fn() };
     jest.mocked(useAppContext).mockReturnValue(context as never);

@@ -1,5 +1,5 @@
 import { Ionicons } from "@react-native-vector-icons/ionicons";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from "react";
 import { ActivityIndicator, Modal, Pressable, ScrollView, Text, View } from "react-native";
 import { useAppContext } from "./app-context-provider";
 import { useOperationContext } from "./operation-provider";
@@ -150,84 +150,99 @@ export default function OperationDestinationModal(props: DestinationOperationMod
     const remoteDestination = isRemoteDestination(action, modifyFtpFile.length);
     const [root, setRoot] = useState<StorageRoot>(() => internalRoot);
     const [dir, setDir] = useState<string>(" ");
-    const [entries, setEntries] = useState<FtpEntry[] | FileSystemEntry[]>([]);
+    const [entries, setEntries] = useState<FtpEntry[] | FileSystemEntry[] | null>(null);
     const [isLoading, setIsLoading] = useState<boolean>(false);
     const [showRoots, setShowRoots] = useState<boolean>(false);
     const [showCreateDirectory, setShowCreateDirectory] = useState<boolean>(false);
-    const isNavigating = useRef<boolean>(false);
+    const activeDirectoryRequest = useRef<symbol | null>(null);
 
-    const loadDirectory = useCallback(async () => {
-        setIsLoading(true);
-        try {
-            if (remoteDestination) {
-                const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(dir), {
-                    isBackground: true
-                });
-                if (result.success) {
-                    setEntries(result.data.entries);
+    const loadDirectory = useCallback(
+        async (targetDir: string, rootPath: string) => {
+            const request = Symbol();
+            activeDirectoryRequest.current = request;
+            setIsLoading(true);
+            try {
+                if (remoteDestination) {
+                    const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(targetDir), {
+                        isBackground: true,
+                        showError: true
+                    });
+                    if (activeDirectoryRequest.current !== request) {
+                        return;
+                    }
+
+                    if (result.success) {
+                        setDir(targetDir);
+                        setEntries(result.data.entries);
+                    } else if (result.error.code === "NETWORK_ERROR") {
+                        setEntries(null);
+                    }
+
+                    return;
                 }
 
-                return;
+                const result = await executeLocalRequest(
+                    (localFileManager) => localFileManager.dir({ rootPath, path: targetDir }),
+                    { isBackground: true }
+                );
+                if (activeDirectoryRequest.current === request && result.success) {
+                    setEntries(result.data.entries);
+                }
+            } finally {
+                if (activeDirectoryRequest.current === request) {
+                    activeDirectoryRequest.current = null;
+                    setIsLoading(false);
+                }
             }
-
-            const result = await executeLocalRequest(
-                (localFileManager) => localFileManager.dir({ rootPath: root.path, path: dir }),
-                { isBackground: true }
-            );
-            if (result.success) {
-                setEntries(result.data.entries);
-            }
-        } finally {
-            setIsLoading(false);
-            isNavigating.current = false;
-        }
-    }, [dir, executeApiRequest, executeLocalRequest, remoteDestination, root.path]);
+        },
+        [executeApiRequest, executeLocalRequest, remoteDestination]
+    );
+    const loadCurrentDirectory = useEffectEvent(() => {
+        void loadDirectory(dir, root.path);
+    });
 
     useEffect(() => {
         if (visible) {
-            void loadDirectory();
+            loadCurrentDirectory();
         }
-    }, [loadDirectory, visible]);
+
+        return () => {
+            activeDirectoryRequest.current = null;
+        };
+    }, [remoteDestination, visible]);
 
     function selectRoot(nextRoot: StorageRoot) {
-        if (isNavigating.current) {
+        if (activeDirectoryRequest.current !== null) {
             return;
         }
 
-        isNavigating.current = true;
         setRoot(nextRoot);
+        setEntries(null);
         setDir(" ");
         setShowRoots(false);
+        void loadDirectory(" ", nextRoot.path);
     }
 
     function navigateTo(nextDir: string) {
-        if (isNavigating.current) {
+        if (activeDirectoryRequest.current !== null || nextDir === dir) {
             return;
         }
 
-        isNavigating.current = true;
-        setDir(nextDir);
+        if (!remoteDestination) {
+            setEntries(null);
+            setDir(nextDir);
+        }
+
+        void loadDirectory(nextDir, root.path);
     }
 
     function openDirectory(name: string) {
-        if (isNavigating.current) {
-            return;
-        }
-
-        isNavigating.current = true;
-        setDir((current) => (current === " " ? name : `${current}/${name}`));
+        navigateTo(dir === " " ? name : `${dir}/${name}`);
     }
 
     function navigateToParent() {
-        if (isNavigating.current) {
-            return;
-        }
-
-        isNavigating.current = true;
-        setDir((current) => {
-            const paths = current.split("/").slice(0, -1);
-            return paths.length > 0 ? paths.join("/") : " ";
-        });
+        const paths = dir.split("/").slice(0, -1);
+        navigateTo(paths.length > 0 ? paths.join("/") : " ");
     }
 
     async function upload() {
@@ -369,10 +384,11 @@ export default function OperationDestinationModal(props: DestinationOperationMod
         }
     }
 
-    const directories = getDirectories(entries, remoteDestination);
+    const directories = getDirectories(entries ?? [], remoteDestination);
     const roots = [internalRoot, ...externalRoots];
     const operationSelectedCount = selectedCount ?? (modifyLocalFile.length || modifyFtpFile.length);
     const actionLabel = ACTION_LABELS[action];
+    const remoteDestinationUnavailable = remoteDestination && (isLoading || entries === null);
 
     return (
         <Modal animationType="fade" transparent visible={visible} onRequestClose={cancel}>
@@ -402,7 +418,11 @@ export default function OperationDestinationModal(props: DestinationOperationMod
                         onOpenDirectory={openDirectory}
                     />
                     <View style={footer}>
-                        <Pressable style={create} onPress={() => setShowCreateDirectory(true)}>
+                        <Pressable
+                            disabled={remoteDestinationUnavailable}
+                            style={create}
+                            onPress={() => setShowCreateDirectory(true)}
+                        >
                             <Ionicons name="folder-open-outline" color={theme.text} size={18} />
                             <Text style={[createText, { color: theme.text }]}>Nueva carpeta</Text>
                         </Pressable>
@@ -411,7 +431,7 @@ export default function OperationDestinationModal(props: DestinationOperationMod
                                 <Text style={[cancelText, { color: theme.danger }]}>Cancelar</Text>
                             </Pressable>
                             <Pressable
-                                disabled={acceptDisabled}
+                                disabled={acceptDisabled || remoteDestinationUnavailable}
                                 style={[accept, { backgroundColor: theme.accent }]}
                                 onPress={() => void confirm()}
                             >

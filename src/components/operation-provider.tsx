@@ -55,6 +55,7 @@ export default function OperationProvider(props: PropsWithChildren) {
         setLocalDirectory,
         setModifyLocalFile,
         setModifyFtpFile,
+        setPendingFtpDir,
         setUser,
         setViewMode,
         viewMode
@@ -244,8 +245,9 @@ export default function OperationProvider(props: PropsWithChildren) {
         if (!isAuthenticated) {
             setFtpDirectory({ dir: " ", content: [], version: "" });
             setModifyFtpFile([]);
+            setPendingFtpDir(null);
         }
-    }, [isAuthenticated, setFtpDirectory, setModifyFtpFile]);
+    }, [isAuthenticated, setFtpDirectory, setModifyFtpFile, setPendingFtpDir]);
 
     useEffect(() => {
         let refreshInterval: ReturnType<typeof setInterval> | null = null;

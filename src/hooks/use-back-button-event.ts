@@ -24,7 +24,7 @@ function clearSelection(context: AppContextType, storage: StorageType): boolean 
 }
 
 function navigateToParent(context: AppContextType, storage: StorageType): boolean {
-    const { ftpDirectory, localDirectory, setFtpDirectory, setLocalDirectory } = context;
+    const { ftpDirectory, localDirectory, setLocalDirectory, setPendingFtpDir } = context;
     const lastDir = storage === "local" ? localDirectory.dir : ftpDirectory.dir;
     if (lastDir === " ") {
         return false;
@@ -35,7 +35,7 @@ function navigateToParent(context: AppContextType, storage: StorageType): boolea
     if (storage === "local") {
         setLocalDirectory((current) => ({ ...current, dir, content: [] }));
     } else {
-        setFtpDirectory({ dir, content: [], version: "" });
+        setPendingFtpDir(dir);
     }
 
     return true;

@@ -15,7 +15,8 @@ export default function DrawerNavigationItem(props: DrawerNavigationItemProps) {
         setFtpDirectory,
         setLocalDirectory,
         setModifyFtpFile,
-        setModifyLocalFile
+        setModifyLocalFile,
+        setPendingFtpDir
     } = useAppContext();
     const { mode } = useTheme();
     const app = APP_STYLES[mode];
@@ -25,6 +26,7 @@ export default function DrawerNavigationItem(props: DrawerNavigationItemProps) {
     const active = root ? storage === "local" && isCurrentRoot : storage === "ftp";
 
     function navigate() {
+        setPendingFtpDir(null);
         if (root) {
             pendingStorageLoad.current = active && localDir === " " ? null : "local";
             setActiveStorageRoot(root);

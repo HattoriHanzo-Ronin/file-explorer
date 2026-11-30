@@ -26,6 +26,7 @@ export default function AppContextProvider(props: PropsWithChildren) {
     const [lastLocalRootId, setLastLocalRootId] = useState<string>("");
     const [lastLocalDir, setLastLocalDir] = useState<string>(" ");
     const [ftpDirectory, setFtpDirectory] = useState<FtpDirectoryState>({ dir: " ", content: [], version: "" });
+    const [pendingFtpDir, setPendingFtpDir] = useState<string | null>(null);
     const [localDirectory, setLocalDirectory] = useState<LocalDirectoryState>({ rootPath: "", dir: " ", content: [] });
     const [pendingLocalUpload, setPendingLocalUpload] = useState<boolean>(false);
     const [modifyLocalFile, setModifyLocalFile] = useState<LocalModifyElement[]>([]);
@@ -53,6 +54,8 @@ export default function AppContextProvider(props: PropsWithChildren) {
         setLastLocalDir,
         ftpDirectory,
         setFtpDirectory,
+        pendingFtpDir,
+        setPendingFtpDir,
         localDirectory,
         setLocalDirectory,
         pendingLocalUpload,
