@@ -38,7 +38,9 @@ test("copies FTP entries to the selected remote destination", async () => {
     jest.mocked(useOperationContext).mockReturnValue({
         executeApiRequest: (
             request: (api: { copyEntries: typeof copyEntries; getDirectory: typeof getDirectory }) => unknown
-        ) => request({ copyEntries, getDirectory }),
+        ) => {
+            return request({ copyEntries, getDirectory });
+        },
         executeLocalRequest: jest.fn()
     } as never);
 
@@ -113,8 +115,9 @@ test("keeps the previous destination when a remote directory fails to list", asy
         modifyLocalFile: []
     } as never);
     jest.mocked(useOperationContext).mockReturnValue({
-        executeApiRequest: (request: (api: { getDirectory: typeof getDirectory }) => unknown) =>
-            request({ getDirectory })
+        executeApiRequest: (request: (api: { getDirectory: typeof getDirectory }) => unknown) => {
+            return request({ getDirectory });
+        }
     } as never);
     jest.mocked(Breadcrumb).mockImplementation((props) => <Text>{`Ruta: ${props.dir.trim() || "/"}`}</Text>);
 

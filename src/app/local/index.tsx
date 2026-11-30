@@ -45,11 +45,11 @@ export default function Local() {
                 options
             );
             if (result.success) {
-                setLocalDirectory((current) =>
-                    current.rootPath === rootPath && current.dir === dir
+                setLocalDirectory((current) => {
+                    return current.rootPath === rootPath && current.dir === dir
                         ? { ...current, content: result.data.entries }
-                        : current
-                );
+                        : current;
+                });
             }
         },
         [executeLocalRequest, rootPath, setLocalDirectory]
@@ -117,18 +117,22 @@ export default function Local() {
             <View style={contentStyle}>
                 <List
                     storage="local"
-                    dirContent={dirContent.map(({ isDirectory, name, path }) => ({
-                        name,
-                        type: isDirectory() ? "dir" : "file",
-                        thumbnailPath: path
-                    }))}
+                    dirContent={dirContent.map(({ isDirectory, name, path }) => {
+                        return {
+                            name,
+                            type: isDirectory() ? "dir" : "file",
+                            thumbnailPath: path
+                        };
+                    })}
                     doubleTapAction={(name: string, type: DirContent["type"]) => {
                         if (type === "dir") {
-                            setLocalDirectory((current) => ({
-                                ...current,
-                                dir: current.dir === " " ? name : `${current.dir}/${name}`,
-                                content: []
-                            }));
+                            setLocalDirectory((current) => {
+                                return {
+                                    ...current,
+                                    dir: current.dir === " " ? name : `${current.dir}/${name}`,
+                                    content: []
+                                };
+                            });
                         }
 
                         if (type === "file" && modifyLocalFile.length === 0) {
@@ -176,10 +180,12 @@ export default function Local() {
                         }
 
                         setModifyLocalFile(
-                            dirContent.map(({ path, isDirectory }) => ({
-                                path,
-                                type: isDirectory() ? "dir" : "file"
-                            }))
+                            dirContent.map(({ path, isDirectory }) => {
+                                return {
+                                    path,
+                                    type: isDirectory() ? "dir" : "file"
+                                };
+                            })
                         );
                     }}
                 />

@@ -96,11 +96,13 @@ export default function CreateDirectoryDialog(props: CreateDirectoryDialogProps)
                     setValidationErrors({});
                 }}
             />
-            {validationErrors.name?.map((message) => (
-                <Text key={message} style={[APP_DIALOG.description, { color: theme.danger }]}>
-                    {message}
-                </Text>
-            ))}
+            {validationErrors.name?.map((message) => {
+                return (
+                    <Text key={message} style={[APP_DIALOG.description, { color: theme.danger }]}>
+                        {message}
+                    </Text>
+                );
+            })}
         </AppDialog>
     );
 }

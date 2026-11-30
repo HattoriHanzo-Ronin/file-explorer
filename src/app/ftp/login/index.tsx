@@ -7,7 +7,7 @@ import { useAppContext } from "../../../components/app-context-provider";
 import { useOperationContext } from "../../../components/operation-provider";
 import type { ApiValidationErrorDetail } from "../../../types/api-error";
 import type { FtpStackParamList } from "../../../types/navigation";
-import { LOGIN_STYLES } from "../../../styles/app/ftp/style";
+import LOGIN_STYLES from "../../../styles/app/ftp/style";
 import { COMMON_STYLES } from "../../../styles/style";
 import { useTheme } from "../../../components/theme-provider";
 

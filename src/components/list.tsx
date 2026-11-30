@@ -86,9 +86,9 @@ function useContentThumbnail(content: FileContent, storage: "local" | "ftp", fil
     useEffect(() => {
         let cancelled = false;
         let retry: ReturnType<typeof setTimeout> | undefined;
-        setThumbnail((current) =>
-            mode ? (current.isLoading && !current.source ? current : LOADING_THUMBNAIL) : DEFAULT_THUMBNAIL
-        );
+        setThumbnail((current) => {
+            return mode ? (current.isLoading && !current.source ? current : LOADING_THUMBNAIL) : DEFAULT_THUMBNAIL;
+        });
 
         async function loadFtpThumbnail() {
             const result = await executeApiRequest(
@@ -308,9 +308,9 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
             <FlatList
                 key={viewMode}
                 style={content}
-                data={[...dirContent].sort(({ name: aName }, { name: bName }) =>
-                    aName.localeCompare(bName, undefined, { numeric: true })
-                )}
+                data={[...dirContent].sort(({ name: aName }, { name: bName }) => {
+                    return aName.localeCompare(bName, undefined, { numeric: true });
+                })}
                 initialNumToRender={12}
                 numColumns={columnCount}
                 renderItem={({ item }) => {

@@ -3,7 +3,7 @@ import { DARK_THEME } from "../style";
 
 const { accentMuted, text, surface, border, accent, textMuted } = DARK_THEME;
 
-export const CONTENT_CARD = StyleSheet.create({
+const CONTENT_CARD = StyleSheet.create({
     large: {
         width: "32%",
         alignItems: "center",
@@ -44,7 +44,8 @@ export const CONTENT_CARD = StyleSheet.create({
     text: { width: "100%", color: text, fontSize: 16, lineHeight: 18, textAlign: "center" },
     listText: { flex: 1, color: text, fontSize: 16, lineHeight: 20 }
 });
-export const FILE_LIST = StyleSheet.create({
+
+const FILE_LIST = StyleSheet.create({
     content: { flex: 1 },
     toolbar: {
         minHeight: 44,
@@ -60,7 +61,8 @@ export const FILE_LIST = StyleSheet.create({
     viewButton: { padding: 6, borderRadius: 6 },
     activeViewButton: { backgroundColor: accentMuted }
 });
-export const APP_DIALOG = StyleSheet.create({
+
+const APP_DIALOG = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: "center", alignItems: "center", backgroundColor: "rgba(0, 0, 0, 0.5)" },
     container: {
         width: "82%",
@@ -78,7 +80,8 @@ export const APP_DIALOG = StyleSheet.create({
     cancelText: { color: "#a65d66", fontWeight: "600" },
     acceptText: { color: accent, fontWeight: "600" }
 });
-export const OVERFLOW_MENU = StyleSheet.create({
+
+const OVERFLOW_MENU = StyleSheet.create({
     backdrop: { flex: 1, alignItems: "flex-end", paddingTop: 52, paddingRight: 8, backgroundColor: "transparent" },
     container: {
         minWidth: 190,
@@ -94,7 +97,8 @@ export const OVERFLOW_MENU = StyleSheet.create({
     input: { borderBottomWidth: 1, borderBottomColor: border, color: text, paddingVertical: 6 },
     validationError: { marginTop: 6, color: "#a65d66" }
 });
-export const USER_MENU = StyleSheet.create({
+
+const USER_MENU = StyleSheet.create({
     backdrop: {
         flex: 1,
         justifyContent: "flex-end",
@@ -141,12 +145,14 @@ export const USER_MENU = StyleSheet.create({
     passwordInput: { flex: 1, color: text },
     dialogActions: { flexDirection: "row", justifyContent: "flex-end", gap: 20 }
 });
-export const LOADING = StyleSheet.create({
+
+const LOADING = StyleSheet.create({
     parent: { flex: 1, justifyContent: "center", alignItems: "center" },
     image: { width: 200, height: 200 },
     backgroundImage: { opacity: 0.1 }
 });
-export const OPERATION_DESTINATION = StyleSheet.create({
+
+const OPERATION_DESTINATION = StyleSheet.create({
     backdrop: { flex: 1, justifyContent: "center", padding: 16, backgroundColor: "rgba(0, 0, 0, 0.56)" },
     container: { maxHeight: "88%", padding: 14, borderRadius: 12, borderWidth: 1 },
     titleRow: { marginBottom: 16 },
@@ -172,3 +178,5 @@ export const OPERATION_DESTINATION = StyleSheet.create({
     accept: { paddingHorizontal: 14, paddingVertical: 10, borderRadius: 8 },
     acceptText: { color: "#ffffff", fontWeight: "700" }
 });
+
+export { CONTENT_CARD, FILE_LIST, APP_DIALOG, OVERFLOW_MENU, USER_MENU, LOADING, OPERATION_DESTINATION };

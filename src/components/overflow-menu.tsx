@@ -95,12 +95,13 @@ export const RenameMenu = (props: RenameMenuProps) => {
 
         const dir = ftpDir.current;
         const result = await executeApiRequest(
-            (apiUtils) =>
-                apiUtils.renameEntry({
+            (apiUtils) => {
+                return apiUtils.renameEntry({
                     dir,
                     entry: { name: entry.path, type: entry.type },
                     newName: name
-                }),
+                });
+            },
             { isBackground: true }
         );
         if (!result.success) {
@@ -116,9 +117,11 @@ export const RenameMenu = (props: RenameMenuProps) => {
             return true;
         }
 
-        setFtpDirectory((current) =>
-            current.dir === dir ? { ...current, content: result.data.entries, version: result.data.version } : current
-        );
+        setFtpDirectory((current) => {
+            return current.dir === dir
+                ? { ...current, content: result.data.entries, version: result.data.version }
+                : current;
+        });
         return true;
     }
 
@@ -201,11 +204,13 @@ export const RenameMenu = (props: RenameMenuProps) => {
                         setValidationErrors({});
                     }}
                 />
-                {validationErrors.newName?.map((message) => (
-                    <Text key={message} style={[validationError, { color: theme.danger }]}>
-                        {message}
-                    </Text>
-                ))}
+                {validationErrors.newName?.map((message) => {
+                    return (
+                        <Text key={message} style={[validationError, { color: theme.danger }]}>
+                            {message}
+                        </Text>
+                    );
+                })}
             </AppDialog>
         </>
     );
@@ -343,9 +348,9 @@ export default function OverflowMenu(props: OverflowMenuProps) {
                     >
                         {menuItems
                             .filter(({ visible: isVisible }) => isVisible)
-                            .map(({ onPress, title }) => (
-                                <MenuItem key={title} title={title} onPress={onPress} />
-                            ))}
+                            .map(({ onPress, title }) => {
+                                return <MenuItem key={title} title={title} onPress={onPress} />;
+                            })}
                     </View>
                 </Pressable>
             </Modal>
@@ -356,8 +361,8 @@ export default function OverflowMenu(props: OverflowMenuProps) {
                     onClose={() => setDestinationAction(null)}
                 />
             )}
-            {makeDirDialogs.map((id) =>
-                storage === "ftp" ? (
+            {makeDirDialogs.map((id) => {
+                return storage === "ftp" ? (
                     <CreateDirectoryDialog
                         key={id}
                         visible
@@ -372,9 +377,11 @@ export default function OverflowMenu(props: OverflowMenuProps) {
                             setMakeDirDialogs((current) => current.filter((value) => value !== id));
                         }}
                         onCreated={({ entries, version }) => {
-                            setFtpDirectory((current) =>
-                                current.dir === ftpDirectory.dir ? { ...current, content: entries, version } : current
-                            );
+                            setFtpDirectory((current) => {
+                                return current.dir === ftpDirectory.dir
+                                    ? { ...current, content: entries, version }
+                                    : current;
+                            });
                         }}
                     />
                 ) : (
@@ -393,16 +400,18 @@ export default function OverflowMenu(props: OverflowMenuProps) {
                         }}
                         onCreated={(updates) => UiUtils.applyLocalDirectoryUpdates({ setLocalDirectory, updates })}
                     />
-                )
-            )}
-            {renameDialogs.map((id) => (
-                <RenameMenu
-                    key={id}
-                    setVisible={setVisible}
-                    storage={storage}
-                    onFinish={() => setRenameDialogs((current) => current.filter((value) => value !== id))}
-                />
-            ))}
+                );
+            })}
+            {renameDialogs.map((id) => {
+                return (
+                    <RenameMenu
+                        key={id}
+                        setVisible={setVisible}
+                        storage={storage}
+                        onFinish={() => setRenameDialogs((current) => current.filter((value) => value !== id))}
+                    />
+                );
+            })}
         </>
     );
 }

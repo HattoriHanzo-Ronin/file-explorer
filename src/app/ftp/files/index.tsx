@@ -61,9 +61,9 @@ export default function Files() {
 
                 if (result.success) {
                     const { entries: content, version } = result.data;
-                    setFtpDirectory((current) =>
-                        isNavigation || current.dir === dir ? { dir, content, version } : current
-                    );
+                    setFtpDirectory((current) => {
+                        return isNavigation || current.dir === dir ? { dir, content, version } : current;
+                    });
                     if (isNavigation) {
                         setModifyFtpFile([]);
                     }
@@ -138,23 +138,21 @@ export default function Files() {
         }
     }, [isAuthenticated, isFocused, loadDirectory, pendingFtpDir]);
 
-    useEffect(
-        () =>
-            addFtpChangeListener((change) => {
-                const { dir, version } = change;
-                if (!isFocused || !isAuthenticated || dir !== lastFtpDir || version === ftpVersion) {
-                    return;
-                }
+    useEffect(() => {
+        return addFtpChangeListener((change) => {
+            const { dir, version } = change;
+            if (!isFocused || !isAuthenticated || dir !== lastFtpDir || version === ftpVersion) {
+                return;
+            }
 
-                if (pendingFtpDir !== null) {
-                    deferredChange.current = change;
-                    return;
-                }
+            if (pendingFtpDir !== null) {
+                deferredChange.current = change;
+                return;
+            }
 
-                void loadDirectory({ dir, isBackground: true });
-            }),
-        [addFtpChangeListener, ftpVersion, isAuthenticated, isFocused, lastFtpDir, loadDirectory, pendingFtpDir]
-    );
+            void loadDirectory({ dir, isBackground: true });
+        });
+    }, [addFtpChangeListener, ftpVersion, isAuthenticated, isFocused, lastFtpDir, loadDirectory, pendingFtpDir]);
 
     return (
         <View style={common.root}>

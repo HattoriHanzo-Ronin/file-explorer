@@ -1,4 +1,7 @@
-import type { FILE_OPERATION_COMPLETED_MESSAGES, FILE_OPERATION_NOTIFICATION_TEXTS } from "../constants/file-operations";
+import type {
+    FILE_OPERATION_COMPLETED_MESSAGES,
+    FILE_OPERATION_NOTIFICATION_TEXTS
+} from "../constants/file-operations";
 import type { FtpEntry, FtpEntryType } from "./ftp";
 import type { EntryType, LocalModifyElement } from "./files";
 import type { ApiError } from "./api-error";

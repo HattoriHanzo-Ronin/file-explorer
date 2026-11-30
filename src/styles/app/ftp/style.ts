@@ -1,7 +1,7 @@
 import { StyleSheet } from "react-native";
 import { DARK_THEME, LIGHT_THEME, type ThemeColors } from "../../style";
 
-export const LOGIN_STYLES = { dark: createLoginStyles(DARK_THEME), light: createLoginStyles(LIGHT_THEME) };
+const LOGIN_STYLES = { dark: createLoginStyles(DARK_THEME), light: createLoginStyles(LIGHT_THEME) };
 
 function createLoginStyles(theme: ThemeColors) {
     return StyleSheet.create({
@@ -41,3 +41,5 @@ function createLoginStyles(theme: ThemeColors) {
         error: { color: theme.danger }
     });
 }
+
+export default LOGIN_STYLES;

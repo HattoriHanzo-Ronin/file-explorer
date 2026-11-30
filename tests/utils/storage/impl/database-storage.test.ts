@@ -33,21 +33,31 @@ describe("DatabaseStorage", () => {
         database.update.mockResolvedValue(0);
         database.insert.mockResolvedValue(1);
         await storage.set({ key: DATABASE_KEYS.viewMode, payload: "LIST" });
-        expect(database.insert).toHaveBeenCalledWith({ table: "ui_preferences", values: {
-            key: DATABASE_KEYS.viewMode,
-            value: '"LIST"'
-        } });
+        expect(database.insert).toHaveBeenCalledWith({
+            table: "ui_preferences",
+            values: {
+                key: DATABASE_KEYS.viewMode,
+                value: '"LIST"'
+            }
+        });
     });
 
     it("deserializes a stored preference", async () => {
         database.getById.mockResolvedValue({ key: DATABASE_KEYS.viewMode, value: '"SMALL_ICONS"' });
         await expect(storage.get<string>(DATABASE_KEYS.viewMode)).resolves.toBe("SMALL_ICONS");
-        expect(database.getById).toHaveBeenCalledWith({ table: "ui_preferences", id: DATABASE_KEYS.viewMode, column: "key" });
+        expect(database.getById).toHaveBeenCalledWith({
+            table: "ui_preferences",
+            id: DATABASE_KEYS.viewMode,
+            column: "key"
+        });
     });
 
     it("deletes a preference", async () => {
         database.delete.mockResolvedValue(1);
         await storage.delete(DATABASE_KEYS.viewMode);
-        expect(database.delete).toHaveBeenCalledWith({ table: "ui_preferences", where: { key: DATABASE_KEYS.viewMode } });
+        expect(database.delete).toHaveBeenCalledWith({
+            table: "ui_preferences",
+            where: { key: DATABASE_KEYS.viewMode }
+        });
     });
 });

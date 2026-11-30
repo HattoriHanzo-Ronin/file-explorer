@@ -76,11 +76,17 @@ function DestinationStoragePicker(props: DestinationStoragePickerProps) {
                 <View
                     style={[operationDestinationRoots, { backgroundColor: theme.surface, borderColor: theme.border }]}
                 >
-                    {roots.map((item) => (
-                        <Pressable key={item.id} style={operationDestinationRoot} onPress={() => onSelectRoot(item)}>
-                            <Text style={[rootText, { color: theme.text }]}>{item.name}</Text>
-                        </Pressable>
-                    ))}
+                    {roots.map((item) => {
+                        return (
+                            <Pressable
+                                key={item.id}
+                                style={operationDestinationRoot}
+                                onPress={() => onSelectRoot(item)}
+                            >
+                                <Text style={[rootText, { color: theme.text }]}>{item.name}</Text>
+                            </Pressable>
+                        );
+                    })}
                 </View>
             )}
         </>
@@ -104,13 +110,15 @@ function DestinationDirectoryList(props: DestinationDirectoryListProps) {
                             .. <Text style={[parentDirectoryText, { color: theme.textMuted }]}>(Carpeta anterior)</Text>
                         </Text>
                     </Pressable>
-                    {directories.map((name) => (
-                        <Pressable key={name} style={directory} onPress={() => onOpenDirectory(name)}>
-                            <Ionicons name="folder-outline" color={theme.textMuted} size={18} />
-                            <Text style={[directoryText, { color: theme.text }]}>{name}</Text>
-                            <Ionicons name="chevron-forward" color={theme.textMuted} size={18} />
-                        </Pressable>
-                    ))}
+                    {directories.map((name) => {
+                        return (
+                            <Pressable key={name} style={directory} onPress={() => onOpenDirectory(name)}>
+                                <Ionicons name="folder-outline" color={theme.textMuted} size={18} />
+                                <Text style={[directoryText, { color: theme.text }]}>{name}</Text>
+                                <Ionicons name="chevron-forward" color={theme.textMuted} size={18} />
+                            </Pressable>
+                        );
+                    })}
                 </ScrollView>
             )}
         </View>
@@ -251,23 +259,21 @@ export default function OperationDestinationModal(props: DestinationOperationMod
             { isBackground: true, showError: true }
         );
         if (result.success) {
-            setFtpDirectory((current) =>
-                current.dir === dir
-                    ? { ...current, content: result.data.entries, version: result.data.version }
-                    : current
-            );
+            const { entries: content, version } = result.data;
+            setFtpDirectory((current) => (current.dir === dir ? { ...current, content, version } : current));
         }
     }
 
     async function download(destination: string) {
         const result = await executeApiRequest(
-            (apiUtils) =>
-                apiUtils.download({
+            (apiUtils) => {
+                return apiUtils.download({
                     items: [...modifyFtpFile],
                     remoteDir: ftpSelectionDir,
                     localRoot: root.path,
                     localDir: dir
-                }),
+                });
+            },
             { isBackground: true, showError: true }
         );
         if (result.success) {
@@ -371,9 +377,9 @@ export default function OperationDestinationModal(props: DestinationOperationMod
         if (!Array.isArray(content)) {
             const { entries: createdEntries, version } = content;
             setEntries(createdEntries);
-            setFtpDirectory((current) =>
-                current.dir === dir ? { ...current, content: createdEntries, version } : current
-            );
+            setFtpDirectory((current) => {
+                return current.dir === dir ? { ...current, content: createdEntries, version } : current;
+            });
             return;
         }
 

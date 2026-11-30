@@ -1,16 +1,16 @@
 import React from "react";
 import { fireEvent, render, screen } from "@testing-library/react-native";
-import Login from "../../../src/app/ftp/login";
-import { useAppContext } from "../../../src/components/app-context-provider";
-import { useOperationContext } from "../../../src/components/operation-provider";
+import Login from "../../../../src/app/ftp/login";
+import { useAppContext } from "../../../../src/components/app-context-provider";
+import { useOperationContext } from "../../../../src/components/operation-provider";
 
 const mockNavigation = { replace: jest.fn() };
 
 jest.mock("@react-navigation/native", () => ({ useNavigation: () => mockNavigation }));
 jest.mock("@react-native-vector-icons/ionicons", () => ({ Ionicons: () => null }));
-jest.mock("../../../src/components/app-context-provider", () => ({ useAppContext: jest.fn() }));
-jest.mock("../../../src/components/operation-provider", () => ({ useOperationContext: jest.fn() }));
-jest.mock("../../../src/components/theme-provider", () => ({ useTheme: () => ({ mode: "dark", theme: {} }) }));
+jest.mock("../../../../src/components/app-context-provider", () => ({ useAppContext: jest.fn() }));
+jest.mock("../../../../src/components/operation-provider", () => ({ useOperationContext: jest.fn() }));
+jest.mock("../../../../src/components/theme-provider", () => ({ useTheme: () => ({ mode: "dark", theme: {} }) }));
 
 test("allows submitting the same credentials again after a failed login", async () => {
     const login = jest.fn().mockResolvedValue({ success: false });

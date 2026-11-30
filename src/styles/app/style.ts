@@ -1,12 +1,10 @@
 import { StyleSheet } from "react-native";
 import { DARK_THEME, LIGHT_THEME, type ThemeColors, type ThemeMode } from "../style";
 
-export const APP_STYLES = {
+const APP_STYLES = {
     dark: createAppStyles(DARK_THEME, "dark"),
     light: createAppStyles(LIGHT_THEME, "light")
 };
-
-export const APP = APP_STYLES.dark;
 
 function createAppStyles(theme: ThemeColors, mode: ThemeMode) {
     const isDark = mode === "dark";
@@ -63,3 +61,5 @@ function createAppStyles(theme: ThemeColors, mode: ThemeMode) {
         breadcrumbPath: { minHeight: 22, flexDirection: "row", alignItems: "center" }
     });
 }
+
+export default APP_STYLES;

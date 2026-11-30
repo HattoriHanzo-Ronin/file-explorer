@@ -9,7 +9,7 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import React from "react";
 import AppContextProvider, { useAppContext } from "./src/components/app-context-provider";
 import type { StorageType } from "./src/types/navigation";
-import { APP_STYLES } from "./src/styles/app/style";
+import APP_STYLES from "./src/styles/app/style";
 import { COMMON_STYLES } from "./src/styles/style";
 import { Image, Pressable, StatusBar, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -46,9 +46,11 @@ const AppDrawerContent = (props: DrawerContentComponentProps) => {
             <View style={[app.drawerContent, { paddingTop: safeArea.top + 12 }]}>
                 <DrawerContentScrollView contentContainerStyle={app.drawerScrollContent}>
                     <DrawerNavigationItem navigation={navigation} root={internalRoot} storage={storage} />
-                    {externalRoots.map((root) => (
-                        <DrawerNavigationItem key={root.id} navigation={navigation} root={root} storage={storage} />
-                    ))}
+                    {externalRoots.map((root) => {
+                        return (
+                            <DrawerNavigationItem key={root.id} navigation={navigation} root={root} storage={storage} />
+                        );
+                    })}
                     <DrawerNavigationItem navigation={navigation} storage={storage} />
                 </DrawerContentScrollView>
                 {storage === "ftp" && isAuthenticated && (
