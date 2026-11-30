@@ -13,6 +13,7 @@ import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import androidx.core.app.NotificationCompat
+import com.facebook.react.common.LifecycleState
 import com.hhrcore.fileexplorer.MainActivity
 import com.hhrcore.fileexplorer.MainApplication
 import com.hhrcore.fileexplorer.operation.store.OperationStore
@@ -361,13 +362,14 @@ class FileOperationService : Service() {
             }
         }
 
-        if (record.status == FileOperationRecord.STATUS_FAILED && record.error?.optString("code") == "INVALID_TOKEN") {
+        val failed = record.status == FileOperationRecord.STATUS_FAILED
+        if (failed && record.error?.optString("code") == "INVALID_TOKEN") {
             pendingNotifications.remove(id)
             displayedNotifications.remove(id)
             if (notifiedOperations.remove(id)) {
                 getSystemService(NotificationManager::class.java).cancel(notificationId(id))
             }
-        } else if (id in notifiedOperations) {
+        } else if (id in notifiedOperations || (failed && isAppInBackground())) {
             pendingConfirmations[id] = 0
             enqueueNotification(record)
         }
@@ -375,6 +377,12 @@ class FileOperationService : Service() {
         runCatching { FileOperationEvents.emit(record) }
             .onFailure { Log.e(LOG_TAG, "Could not emit final operation update", it) }
         stopWhenFinished()
+    }
+
+    private fun isAppInBackground(): Boolean {
+        val reactHost = (application as MainApplication).reactHost
+        return reactHost.lifecycleState != LifecycleState.RESUMED ||
+            reactHost.currentReactContext?.hasActiveReactInstance() != true
     }
 
     private fun promote(record: FileOperationRecord): Unit {
