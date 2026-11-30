@@ -496,32 +496,41 @@ export default class ApiUtils {
         this.socket = socket;
         this.socketConnection = new Promise((resolve, reject) => {
             socket.onopen = () => {
+                if (this.socket !== socket) {
+                    reject();
+                    return;
+                }
+
                 opened = true;
                 this.socketConnection = null;
                 socket.send(JSON.stringify({ accessToken, entities: ["ftp"] }));
                 resolve();
             };
-            socket.onmessage = ({ data }) => this.handleSocketMessage(data);
+            socket.onmessage = ({ data }) => {
+                if (this.socket === socket) {
+                    this.handleSocketMessage(data);
+                }
+            };
             socket.onerror = () => {
-                this.socketConnection = null;
+                if (this.socket === socket) {
+                    this.socketConnection = null;
+                }
+
                 reject();
             };
             socket.onclose = () => {
-                this.socketConnection = null;
-                if (!opened) {
-                    if (this.socket === socket) {
-                        this.socket = null;
-                    }
-
+                if (this.socket !== socket) {
                     reject();
                     return;
                 }
 
-                if (this.socket !== socket) {
+                this.socketConnection = null;
+                this.socket = null;
+                if (!opened) {
+                    reject();
                     return;
                 }
 
-                this.socket = null;
                 if (!this.isSocketSessionSuspended && this.socketSession) {
                     this.socketReconnectListeners.forEach((listener) => listener());
                 }

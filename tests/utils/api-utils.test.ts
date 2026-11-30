@@ -89,6 +89,30 @@ describe("ApiUtils", () => {
         expect(MockWebSocket.instances[0].close).toHaveBeenCalled();
     });
 
+    it("ignores queued events from a socket after suspension", async () => {
+        const { apiUtils, storage } = createApiUtils();
+        const listener = jest.fn();
+        apiUtils.addFtpChangeListener(listener);
+        storage.get.mockResolvedValue("access-token");
+        jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
+
+        await apiUtils.refreshSocketSession();
+        const [previous] = MockWebSocket.instances;
+        previous.close.mockImplementation(() => undefined);
+        apiUtils.suspendSocketSession();
+        await apiUtils.refreshSocketSession();
+        const [, current] = MockWebSocket.instances;
+
+        previous.onopen?.();
+        previous.onmessage?.({ data: JSON.stringify({ code: "INVALID_TOKEN" }) });
+        previous.onclose?.();
+
+        expect(previous.send).toHaveBeenCalledTimes(1);
+        expect(current.close).not.toHaveBeenCalled();
+        current.onmessage?.({ data: JSON.stringify({ entity: "ftp", dir: "docs", version: "3" }) });
+        expect(listener).toHaveBeenCalledWith({ entity: "ftp", dir: "docs", version: "3" });
+    });
+
     it("does not open a socket when the app becomes inactive during session creation", async () => {
         const { apiUtils, storage } = createApiUtils();
         storage.get.mockResolvedValue("access-token");
