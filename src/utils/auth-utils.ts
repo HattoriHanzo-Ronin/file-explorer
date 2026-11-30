@@ -25,6 +25,7 @@ export default class AuthUtils {
     private restoreSessionRequest: Promise<SessionRestoreResult> | null = null;
     private sessionRevision = 0;
     private sessionActive = false;
+    private tokenUpdates: Promise<void> = Promise.resolve();
 
     constructor(
         setIsAuthenticated: (isAuthenticated: boolean) => void,
@@ -96,14 +97,15 @@ export default class AuthUtils {
         const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
         if (!refreshToken) {
             this.clearSession();
+            await this.clearStoredTokens();
             return;
         }
 
         await this.apiUtils.closeSocketSession();
         const result = await this.apiUtils.logout(refreshToken);
         if (result.success) {
-            await this.clearStoredTokens();
             this.clearSession();
+            await this.clearStoredTokens();
             return;
         }
 
@@ -122,9 +124,9 @@ export default class AuthUtils {
         return this.sessionRevision;
     }
 
-    private async restoreCurrentSession(requestRevision?: number): Promise<SessionRestoreResult> {
+    private async restoreCurrentSession(requestRevision = this.sessionRevision): Promise<SessionRestoreResult> {
         const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
-        if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
+        if (requestRevision !== this.sessionRevision) {
             return { success: this.sessionActive };
         }
 
@@ -156,10 +158,20 @@ export default class AuthUtils {
         const { success } = result;
         if (success) {
             const { user, refreshToken, accessToken } = result.data;
-            await Promise.all([
-                this.storage.set<string>({ key: storageKeysAccessToken, payload: accessToken }),
-                this.storage.set<RefreshTokenRequest>({ key: storageKeysRefreshToken, payload: { refreshToken } })
-            ]);
+            await this.updateStoredTokens(() => {
+                if (generation !== AuthUtils.SESSION_GENERATION) {
+                    return [];
+                }
+
+                return [
+                    this.storage.set<string>({ key: storageKeysAccessToken, payload: accessToken }),
+                    this.storage.set<RefreshTokenRequest>({ key: storageKeysRefreshToken, payload: { refreshToken } })
+                ];
+            });
+            if (generation !== AuthUtils.SESSION_GENERATION) {
+                return { success: false, error: { code: "SESSION_INVALIDATED", message: "" } };
+            }
+
             if (AuthUtils.AUTH_INTERCEPTOR_ID !== null) {
                 axios.interceptors.request.eject(AuthUtils.AUTH_INTERCEPTOR_ID);
             }
@@ -178,8 +190,8 @@ export default class AuthUtils {
             const { error } = result;
             const { code } = error;
             if (code === "INVALID_TOKEN") {
-                await this.clearStoredTokens();
                 this.clearSession();
+                await this.clearStoredTokens();
                 return result;
             }
 
@@ -193,7 +205,20 @@ export default class AuthUtils {
 
     private async clearStoredTokens(): Promise<void> {
         const { accessToken, refreshToken } = STORAGE_KEYS;
-        await Promise.all([this.storage.delete(accessToken), this.storage.delete(refreshToken)]);
+        await this.updateStoredTokens(() => [this.storage.delete(accessToken), this.storage.delete(refreshToken)]);
+    }
+
+    private updateStoredTokens(update: () => Promise<void>[]): Promise<void> {
+        const pending = this.tokenUpdates.then(async () => {
+            const results = await Promise.allSettled(update());
+            for (const result of results) {
+                if (result.status === "rejected") {
+                    throw result.reason;
+                }
+            }
+        });
+        this.tokenUpdates = pending.catch(() => undefined);
+        return pending;
     }
 
     private clearSession(): void {
