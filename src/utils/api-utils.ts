@@ -584,7 +584,7 @@ export default class ApiUtils {
             let error: ApiError = { code: "FILE_OPERATION_FAILED", message: failed };
             if (isAxiosError<ApiError>(err)) {
                 if (err.response) {
-                    const { data, status } = err.response;
+                    const { data } = err.response;
                     if (
                         typeof data === "object" &&
                         data !== null &&
@@ -592,8 +592,6 @@ export default class ApiUtils {
                         typeof data.message === "string"
                     ) {
                         error = data;
-                    } else if ([502, 503, 504].includes(status)) {
-                        error = { code: "NETWORK_ERROR", message: serverConnection };
                     }
                 } else if (
                     ["ERR_NETWORK", "ECONNREFUSED", "ECONNABORTED", "ETIMEDOUT", "ENOTFOUND"].includes(err.code ?? "")

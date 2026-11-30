@@ -31,9 +31,12 @@ export default function CreateDirectoryDialog(props: CreateDirectoryDialogProps)
                     isBackground: true
                 });
                 if (!result.success) {
-                    const errors = UiUtils.mapValidationErrors<CreateDirectoryRequest>(result.error.details ?? []);
-                    if (Object.keys(errors).length > 0) {
-                        setValidationErrors(errors);
+                    const { error } = result;
+                    if (error.code === "VALIDATION_FAILED") {
+                        const details = error.details?.filter(({ field }) => field === "name") ?? [];
+                        setValidationErrors(UiUtils.mapValidationErrors<CreateDirectoryRequest>(details));
+                    } else if (error.message) {
+                        UiUtils.showMessage(error);
                     }
 
                     return;

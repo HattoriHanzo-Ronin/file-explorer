@@ -104,7 +104,16 @@ export const RenameMenu = (props: RenameMenuProps) => {
             { isBackground: true }
         );
         if (!result.success) {
-            return !handleRenameError(result.error.details);
+            const { error } = result;
+            if (error.code === "VALIDATION_FAILED") {
+                return !handleRenameError(error.details?.filter(({ field }) => field === "newName"));
+            }
+
+            if (error.message) {
+                UiUtils.showMessage(error);
+            }
+
+            return true;
         }
 
         setFtpDirectory((current) =>

@@ -93,7 +93,11 @@ describe("ApiUtils", () => {
         const { apiUtils, storage } = createApiUtils();
         storage.get.mockResolvedValue("access-token");
         let resolveRequest: ((response: { data: typeof SOCKET_SESSION }) => void) | undefined;
-        jest.mocked(axios.post).mockReturnValue(new Promise((resolve) => { resolveRequest = resolve; }));
+        jest.mocked(axios.post).mockReturnValue(
+            new Promise((resolve) => {
+                resolveRequest = resolve;
+            })
+        );
 
         const refresh = apiUtils.refreshSocketSession();
         apiUtils.suspendSocketSession();
@@ -107,7 +111,11 @@ describe("ApiUtils", () => {
     it("does not open a socket when the app becomes inactive while reading the token", async () => {
         const { apiUtils, storage } = createApiUtils();
         let resolveToken: ((token: string) => void) | undefined;
-        storage.get.mockReturnValue(new Promise((resolve) => { resolveToken = resolve; }));
+        storage.get.mockReturnValue(
+            new Promise((resolve) => {
+                resolveToken = resolve;
+            })
+        );
         jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
 
         await apiUtils.refreshSocketSession();
@@ -123,7 +131,11 @@ describe("ApiUtils", () => {
         const { apiUtils, storage } = createApiUtils();
         storage.get.mockResolvedValue("access-token");
         let resolveRequest: ((response: { data: typeof SOCKET_SESSION }) => void) | undefined;
-        jest.mocked(axios.post).mockReturnValue(new Promise((resolve) => { resolveRequest = resolve; }));
+        jest.mocked(axios.post).mockReturnValue(
+            new Promise((resolve) => {
+                resolveRequest = resolve;
+            })
+        );
 
         const first = apiUtils.refreshSocketSession();
         apiUtils.suspendSocketSession();
@@ -139,7 +151,11 @@ describe("ApiUtils", () => {
         const { apiUtils, storage } = createApiUtils();
         let resolveOldToken: ((token: string) => void) | undefined;
         storage.get
-            .mockReturnValueOnce(new Promise((resolve) => { resolveOldToken = resolve; }))
+            .mockReturnValueOnce(
+                new Promise((resolve) => {
+                    resolveOldToken = resolve;
+                })
+            )
             .mockResolvedValueOnce("access-token");
         jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
 
@@ -277,27 +293,21 @@ describe("ApiUtils", () => {
         });
     });
 
-    it.each([502, 503, 504])("reports an unavailable server for gateway response %s", async (status) => {
-        const { apiUtils } = createApiUtils();
-        jest.mocked(axios.get).mockRejectedValue({ response: { status, data: "Bad Gateway" } });
-        jest.mocked(isAxiosError).mockReturnValue(true);
-        await expect(apiUtils.getDirectory()).resolves.toEqual({
-            success: false,
-            error: { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" }
-        });
-    });
-
     it("preserves a structured API error in a gateway response", async () => {
         const { apiUtils } = createApiUtils();
-        const error = { code: "FTP_DIR_FAILED", message: "Error al listar el directorio" };
+        const error = {
+            code: "FTP_DIR_FAILED",
+            message: "Error al listar el directorio",
+            details: [{ message: "El servicio SFTP no está disponible" }]
+        };
         jest.mocked(axios.get).mockRejectedValue({ response: { status: 502, data: error } });
         jest.mocked(isAxiosError).mockReturnValue(true);
         await expect(apiUtils.getDirectory()).resolves.toEqual({ success: false, error });
     });
 
-    it("uses a generic error for an unstructured HTTP failure", async () => {
+    it.each([500, 502, 503, 504])("uses a generic error for an unstructured HTTP %s response", async (status) => {
         const { apiUtils } = createApiUtils();
-        jest.mocked(axios.get).mockRejectedValue({ response: { status: 500, data: "Internal Server Error" } });
+        jest.mocked(axios.get).mockRejectedValue({ response: { status, data: "Unexpected response" } });
         jest.mocked(isAxiosError).mockReturnValue(true);
         await expect(apiUtils.getDirectory()).resolves.toEqual({
             success: false,
@@ -367,10 +377,12 @@ describe("ApiUtils", () => {
             error: { code: "FTP_COPY_FAILED", message: "Error al copiar los archivos" }
         });
 
-        await expect(apiUtils.copyEntries({ dir: "source", destination: "target", entries: ENTRIES })).resolves.toEqual({
-            success: false,
-            error: { code: "FTP_COPY_FAILED", message: "Error al copiar los archivos" }
-        });
+        await expect(apiUtils.copyEntries({ dir: "source", destination: "target", entries: ENTRIES })).resolves.toEqual(
+            {
+                success: false,
+                error: { code: "FTP_COPY_FAILED", message: "Error al copiar los archivos" }
+            }
+        );
     });
 
     it("rejects a remote move to the source directory", async () => {

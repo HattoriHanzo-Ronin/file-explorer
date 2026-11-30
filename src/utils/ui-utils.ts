@@ -128,7 +128,7 @@ export default class UiUtils {
             return;
         }
 
-        const dialogOperation = ["REMOTE_MKDIR", "REMOTE_RENAME", "LOCAL_MKDIR", "LOCAL_RENAME"].includes(operation);
+        const dialogOperation = ["LOCAL_MKDIR", "LOCAL_RENAME"].includes(operation);
         if (dialogOperation || !error?.message) {
             UiUtils.showMessage({
                 message: error?.message || FILE_OPERATION_NOTIFICATION_TEXTS.failed,
