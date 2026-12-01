@@ -52,6 +52,17 @@ export default class FileUtils {
     private static readonly NAME_REGEX = /^[^\p{Cc}/\\]+$/u;
 
     /**
+     * Returns the normalized extension of a file name
+     *
+     * @param name File name
+     * @returns Extension or an empty string for extensionless files
+     */
+    static getExtension(name: string): string {
+        const separator = name.lastIndexOf(".");
+        return separator > 0 && separator < name.length - 1 ? name.slice(separator + 1).toLocaleLowerCase() : "";
+    }
+
+    /**
      * Returns a validation message for a local resource name
      *
      * @param name Resource name
