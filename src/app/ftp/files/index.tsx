@@ -192,14 +192,14 @@ export default function Files() {
                             });
                         }
                     }}
-                    selectAll={(selectAll) => {
+                    selectAll={(selectAll, entries) => {
                         if (!selectAll) {
                             setModifyFtpFile([]);
                             return;
                         }
 
                         setFtpSelectionDir(lastFtpDir);
-                        setModifyFtpFile(ftpDirectory.content.map(({ name, type }) => ({ path: name, type })));
+                        setModifyFtpFile(entries.map(({ name, type }) => ({ path: name, type })));
                     }}
                 />
             </View>

@@ -54,12 +54,41 @@ const FILE_LIST = StyleSheet.create({
         justifyContent: "space-between",
         paddingHorizontal: 6
     },
+    toolbarLeft: { flexDirection: "row", alignItems: "center", gap: 4 },
     selectAll: { height: 32, flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 6 },
     selectAllText: { color: text, lineHeight: 20, textAlignVertical: "center", includeFontPadding: false },
     selectAllIcon: { height: 20, lineHeight: 20 },
     viewActions: { flexDirection: "row", alignItems: "center", gap: 4, marginLeft: "auto" },
     viewButton: { padding: 6, borderRadius: 6 },
     activeViewButton: { backgroundColor: accentMuted }
+});
+
+const FILE_SEARCH = StyleSheet.create({
+    controls: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        paddingHorizontal: 6,
+        paddingBottom: 8,
+        width: "100%",
+        maxWidth: 480,
+        alignSelf: "center"
+    },
+    input: { flex: 1, minWidth: 0, borderWidth: 1, borderRadius: 6, paddingHorizontal: 10, paddingVertical: 6 },
+    clearButton: { padding: 4 },
+    picker: {
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 4,
+        padding: 8,
+        borderWidth: 1,
+        borderRadius: 6,
+        width: "22.5%"
+    },
+    pickerText: { flexShrink: 1 },
+    options: { maxHeight: 280 },
+    option: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 12 },
+    empty: { padding: 20, textAlign: "center" }
 });
 
 const APP_DIALOG = StyleSheet.create({
@@ -179,4 +208,4 @@ const OPERATION_DESTINATION = StyleSheet.create({
     acceptText: { color: "#ffffff", fontWeight: "700" }
 });
 
-export { CONTENT_CARD, FILE_LIST, APP_DIALOG, OVERFLOW_MENU, USER_MENU, LOADING, OPERATION_DESTINATION };
+export { CONTENT_CARD, FILE_LIST, FILE_SEARCH, APP_DIALOG, OVERFLOW_MENU, USER_MENU, LOADING, OPERATION_DESTINATION };

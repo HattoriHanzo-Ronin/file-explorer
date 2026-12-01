@@ -32,6 +32,7 @@ The Android application is the client of that system. Deployment, exposure to th
 | Background operations | Android shows indeterminate progress for longer operations and reports failures even when a short operation ends in the background              |
 | Android sharing       | Share local files with other apps and receive files for upload to the remote workspace                                                          |
 | File views            | List, compact-icon and large-icon modes, with the selected mode persisted between launches                                                      |
+| Directory search      | Filter the current local or remote folder instantly by name, extensions or both                                                                 |
 | Thumbnails            | Background generation and bounded caching of local image and video thumbnails, plus remote thumbnail availability checks                        |
 | Synchronization       | Directory versions avoid redundant reloads; remote changes arrive through a socket while the app and Network files screen are active            |
 | Authentication        | JWT login, session restoration, refresh flow and secure token storage through the Android keychain                                              |
@@ -83,6 +84,10 @@ flowchart TD
 ```
 
 Android waits 1.5 seconds before showing progress. If a shorter operation fails in the background, Android can show the final error and its details without a preceding progress notification. In the foreground, operation errors are shown in the app.
+
+The search icon sits beside the selection controls, before the view buttons. It opens a row below the toolbar with a name field and a compact extension picker. Names match partially without case sensitivity, and several extensions can be selected. Filtering uses the directory entries already loaded in memory and updates as the filters change.
+
+The clear icon resets both filters. Hiding search or navigating to another directory also resets them. While filtering, Select all applies to the visible results. If the last file of a selected extension disappears, that filter stays selected and can be cleared or deselected in the picker.
 
 ## Architecture
 
@@ -138,7 +143,7 @@ The access token and refresh token are also stored through the generic `Storage`
 
 ## Technical stack
 
-- React Native 0.87.1 and React 19
+- React Native 0.88.1 and React 19
 - TypeScript
 - React Navigation
 - Axios
@@ -152,7 +157,7 @@ The access token and refresh token are also stored through the generic `Storage`
 ### Prerequisites
 
 - Node.js 22.13+, 24.3+ or 26+
-- pnpm 12.11.2
+- pnpm 12.23.0
 - JDK 17
 - Android SDK Platform 37.0 and Build Tools 37.0.0
 - Android NDK 27.1.12297006
@@ -199,6 +204,7 @@ The Jest suite runs the application shell with native navigation adapters mocked
 - `LoadingUtils` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
 - `LocalFileManager` and `RemoteFileManager`: local and remote operations, collisions, background-operation state and completion handling.
 - `UiUtils` and the overflow menu: operation messages, dialog submission and validation feedback.
+- Directory search: combined name and extension filters, clearing and hiding search, directory changes, disappearing extensions and filtered selection in local and remote listings.
 
 The tests live under `tests/` and mirror the source structure. The app-shell mounting test is in `tests/app.test.tsx`.
 
