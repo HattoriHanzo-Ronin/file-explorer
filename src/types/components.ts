@@ -40,7 +40,7 @@ export interface ListProps<T extends FileContent = FileContent> {
     doubleTapAction: FileAction<T>;
     longPressAction: FileAction<T>;
     oneTapAction: FileAction<T>;
-    selectAll: (selectAll: boolean) => void;
+    selectAll: (selectAll: boolean, entries: T[]) => void;
 }
 
 export interface ContentThumbnailProps {
@@ -109,4 +109,13 @@ export interface DestinationDirectoryListProps {
     isLoading: boolean;
     onOpenDirectory: (name: string) => void;
     onNavigateToParent: () => void;
+}
+
+export interface FileSearchProps {
+    name: string;
+    extensions: string[];
+    selectedExtensions: string[];
+    onNameChange: (name: string) => void;
+    onExtensionsChange: (extensions: string[]) => void;
+    onClear: () => void;
 }

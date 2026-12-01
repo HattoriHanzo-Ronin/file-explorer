@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from "react";
+import { memo, useCallback, useEffect, useState } from "react";
 import { ActivityIndicator, FlatList, Image, Pressable, Text, View } from "react-native";
 import { Ionicons } from "@react-native-vector-icons/ionicons";
 import {
@@ -18,9 +18,11 @@ import type {
 } from "../types/components";
 import type { ListViewMode } from "../types/ui";
 import type { FileIcons } from "../types/files";
-import { CONTENT_CARD, FILE_LIST } from "../styles/components/style";
+import { CONTENT_CARD, FILE_LIST, FILE_SEARCH } from "../styles/components/style";
 import { useTheme } from "./theme-provider";
 import FileUtils from "../utils/file-utils";
+import FileSearch from "./file-search";
+import { FILE_SEARCH_TEXTS } from "../constants/ui";
 
 const FILE_ICONS: FileIcons = {
     dir: require("../../assets/images/folder.png"),
@@ -254,6 +256,7 @@ const ContentThumbnail = memo(function Thumbnail(props: ContentThumbnailProps) {
 export default function List<T extends FileContent>(props: ListProps<T>) {
     const {
         toolbar,
+        toolbarLeft,
         selectAll: fileListSelectAll,
         selectAllText,
         selectAllIcon,
@@ -264,26 +267,96 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
     } = FILE_LIST;
     const { dirContent, doubleTapAction, longPressAction, oneTapAction, selectAll, storage } = props;
     const { theme } = useTheme();
-    const { modifyFtpFile, modifyLocalFile, activeStorageRoot, lastLocalDir, setViewMode, viewMode } = useAppContext();
+    const { modifyFtpFile, modifyLocalFile, activeStorageRoot, lastLocalDir, ftpDirectory, setViewMode, viewMode } =
+        useAppContext();
+    const { toggle, empty } = FILE_SEARCH_TEXTS;
     const columnCount = getColumnCount(viewMode);
     const selectionCount = storage === "ftp" ? modifyFtpFile.length : modifyLocalFile.length;
-    const selectableCount = dirContent.length;
-    const allSelected = selectableCount > 0 && selectionCount === selectableCount;
+    const [searchVisible, setSearchVisible] = useState<boolean>(false);
+    const [searchName, setSearchName] = useState<string>("");
+    const [selectedExtensions, setSelectedExtensions] = useState<string[]>([]);
+    const directory = storage === "ftp" ? ftpDirectory.dir : `${activeStorageRoot.path}/${lastLocalDir}`;
+    const extensions = [
+        ...new Set([
+            ...selectedExtensions,
+            ...dirContent
+                .filter(({ type }) => type.toLocaleLowerCase() === "file")
+                .map(({ name }) => FileUtils.getExtension(name))
+        ])
+    ].sort();
+    const query = searchName.trim().toLocaleLowerCase();
+    const filteredContent = dirContent.filter(({ name, type }) => {
+        return (
+            !searchVisible ||
+            (name.toLocaleLowerCase().includes(query) &&
+                (selectedExtensions.length === 0 ||
+                    (type.toLocaleLowerCase() === "file" && selectedExtensions.includes(FileUtils.getExtension(name)))))
+        );
+    });
+    const allSelected = filteredContent.length > 0 && filteredContent.every(isSelected);
+    const clearSearch = useCallback(() => {
+        setSearchName("");
+        setSelectedExtensions([]);
+    }, []);
+
+    useEffect(clearSearch, [directory, clearSearch]);
+
+    function isSelected(entry: FileContent): boolean {
+        const { name } = entry;
+        if (storage === "ftp") {
+            return modifyFtpFile.some(({ path }) => path === name);
+        }
+
+        const currentDir = lastLocalDir === " " ? "" : `${lastLocalDir}/`;
+        const absolutePath = `${activeStorageRoot.path}/${currentDir}${name}`;
+        return modifyLocalFile.some(({ path }) => path === absolutePath);
+    }
+
+    function toggleSearch(): void {
+        if (searchVisible) {
+            clearSearch();
+        }
+
+        setSearchVisible((current) => !current);
+    }
+
     const showSelectAll = selectionCount > 0;
+
+    const searchControls = searchVisible && (
+        <FileSearch
+            name={searchName}
+            extensions={extensions}
+            selectedExtensions={selectedExtensions}
+            onNameChange={setSearchName}
+            onExtensionsChange={setSelectedExtensions}
+            onClear={clearSearch}
+        />
+    );
 
     return (
         <>
             <View style={toolbar}>
-                {showSelectAll && (
-                    <Pressable style={fileListSelectAll} onPress={() => selectAll(!allSelected)}>
-                        <Text style={[selectAllText, { color: theme.text }]}>Seleccionar todo</Text>
-                        {allSelected ? (
-                            <Ionicons style={selectAllIcon} name="checkbox-outline" color={theme.text} size={20} />
-                        ) : (
-                            <Ionicons style={selectAllIcon} name="square-outline" color={theme.text} size={20} />
-                        )}
+                <View style={toolbarLeft}>
+                    {showSelectAll && (
+                        <Pressable style={fileListSelectAll} onPress={() => selectAll(!allSelected, filteredContent)}>
+                            <Text style={[selectAllText, { color: theme.text }]}>Seleccionar todo</Text>
+                            {allSelected ? (
+                                <Ionicons style={selectAllIcon} name="checkbox-outline" color={theme.text} size={20} />
+                            ) : (
+                                <Ionicons style={selectAllIcon} name="square-outline" color={theme.text} size={20} />
+                            )}
+                        </Pressable>
+                    )}
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={toggle}
+                        accessibilityState={{ selected: searchVisible }}
+                        onPress={toggleSearch}
+                        style={[viewButton, searchVisible && { backgroundColor: theme.accentMuted }]}
+                    >
+                        <Ionicons name="search-outline" color={theme.text} size={22} />
                     </Pressable>
-                )}
+                </View>
                 <View style={viewActions}>
                     <Pressable
                         style={[viewButton, viewMode === "LIST" && activeViewButton]}
@@ -305,16 +378,21 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
                     </Pressable>
                 </View>
             </View>
+            {searchControls}
             <FlatList
                 key={viewMode}
                 style={content}
-                data={[...dirContent].sort(({ name: aName }, { name: bName }) => {
+                data={[...filteredContent].sort(({ name: aName }, { name: bName }) => {
                     return aName.localeCompare(bName, undefined, { numeric: true });
                 })}
+                ListEmptyComponent={
+                    searchVisible ? (
+                        <Text style={[FILE_SEARCH.empty, { color: theme.textMuted }]}>{empty}</Text>
+                    ) : undefined
+                }
                 initialNumToRender={12}
                 numColumns={columnCount}
                 renderItem={({ item }) => {
-                    const currentDir = lastLocalDir === " " ? "" : `${lastLocalDir}/`;
                     return (
                         <ContentCard
                             content={item}
@@ -322,14 +400,7 @@ export default function List<T extends FileContent>(props: ListProps<T>) {
                             doubleTapAction={() => doubleTapAction(item.name, item.type)}
                             longPressAction={() => longPressAction(item.name, item.type)}
                             oneTapAction={() => oneTapAction(item.name, item.type)}
-                            selected={
-                                storage === "ftp"
-                                    ? modifyFtpFile.some(({ path }) => path === item.name)
-                                    : "thumbnailPath" in item &&
-                                      modifyLocalFile.some(
-                                          ({ path }) => path === `${activeStorageRoot.path}/${currentDir}${item.name}`
-                                      )
-                            }
+                            selected={isSelected(item)}
                             viewMode={viewMode}
                         />
                     );

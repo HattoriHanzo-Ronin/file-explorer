@@ -173,20 +173,13 @@ export default function Local() {
                             });
                         }
                     }}
-                    selectAll={(selectAll) => {
+                    selectAll={(selectAll, entries) => {
                         if (!selectAll) {
                             setModifyLocalFile([]);
                             return;
                         }
 
-                        setModifyLocalFile(
-                            dirContent.map(({ path, isDirectory }) => {
-                                return {
-                                    path,
-                                    type: isDirectory() ? "dir" : "file"
-                                };
-                            })
-                        );
+                        setModifyLocalFile(entries.map(({ thumbnailPath: path, type }) => ({ path, type })));
                     }}
                 />
             </View>
