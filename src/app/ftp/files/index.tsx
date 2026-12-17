@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useEffectEvent, useRef } from "react";
 import { useIsFocused, useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-import { View } from "react-native";
+import { AppState, View } from "react-native";
 import { useAppContext } from "../../../components/app-context-provider";
 import { useOperationContext } from "../../../components/operation-provider";
 import type { FtpEntry } from "../../../types/ftp";
@@ -124,6 +124,15 @@ export default function Files() {
             directoryRequest.current++;
             deferredChange.current = null;
         };
+    }, [isAuthenticated, isFocused]);
+
+    useEffect(() => {
+        const subscription = AppState.addEventListener("change", (state) => {
+            if (state === "active" && isFocused && isAuthenticated) {
+                loadFocusedDirectory();
+            }
+        });
+        return () => subscription.remove();
     }, [isAuthenticated, isFocused]);
 
     useEffect(() => {

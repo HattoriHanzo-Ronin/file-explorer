@@ -50,6 +50,7 @@ export default class ApiUtils {
     private socket: WebSocket | null = null;
     private socketSession: SocketSession | null = null;
     private socketConnection: Promise<void> | null = null;
+    private cancelSocketConnection: (() => void) | null = null;
     private readonly ftpChangeListeners = new Set<(notification: SocketNotification) => void>();
     private readonly socketReconnectListeners = new Set<() => void>();
     private socketSessionRequest: Promise<ApiResponse<void>> | null = null;
@@ -421,11 +422,13 @@ export default class ApiUtils {
         return `${this.apiUrl}/${entity}`;
     }
 
+    /** Recreates missing sessions and waits for the socket connection */
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {
-        const session = this.socketSession
+        const currentSession = this.socketSession;
+        const session = currentSession
             ? await this.executeRequest(async () => {
                   const { data } = await axios.post<SocketSession>(
-                      this.buildUrl(`socket-sessions/${this.socketSession!.id}/refresh`)
+                      this.buildUrl(`socket-sessions/${currentSession.id}/refresh`)
                   );
                   return data;
               })
@@ -444,10 +447,10 @@ export default class ApiUtils {
         }
 
         this.socketSession = session.data;
-        void this.openSocket().catch(() => undefined);
-        return { success: true, data: undefined };
+        return this.executeRequest(() => this.openSocket());
     }
 
+    /** Opens a single connection and discards work superseded by suspension */
     private async openSocket(): Promise<void> {
         if (this.isSocketSessionSuspended) {
             return;
@@ -472,7 +475,12 @@ export default class ApiUtils {
             throw new Error("Access token not found");
         }
 
-        if (this.isSocketSessionSuspended || generation !== this.socketGeneration || !this.socketSession) {
+        if (this.isSocketSessionSuspended || !this.socketSession) {
+            return;
+        }
+
+        if (generation !== this.socketGeneration) {
+            await this.openSocket();
             return;
         }
 
@@ -480,6 +488,7 @@ export default class ApiUtils {
         let opened = false;
         this.socket = socket;
         this.socketConnection = new Promise((resolve, reject) => {
+            this.cancelSocketConnection = reject;
             socket.onopen = () => {
                 if (this.socket !== socket) {
                     reject();
@@ -487,6 +496,7 @@ export default class ApiUtils {
                 }
 
                 opened = true;
+                this.cancelSocketConnection = null;
                 this.socketConnection = null;
                 socket.send(JSON.stringify({ accessToken, entities: ["ftp"] }));
                 resolve();
@@ -498,7 +508,10 @@ export default class ApiUtils {
             };
             socket.onerror = () => {
                 if (this.socket === socket) {
-                    this.socketConnection = null;
+                    this.closeSocket();
+                    if (opened) {
+                        this.requestSocketReconnect();
+                    }
                 }
 
                 reject();
@@ -509,6 +522,7 @@ export default class ApiUtils {
                     return;
                 }
 
+                this.cancelSocketConnection = null;
                 this.socketConnection = null;
                 this.socket = null;
                 if (!opened) {
@@ -516,9 +530,7 @@ export default class ApiUtils {
                     return;
                 }
 
-                if (!this.isSocketSessionSuspended && this.socketSession) {
-                    this.socketReconnectListeners.forEach((listener) => listener());
-                }
+                this.requestSocketReconnect();
             };
         });
         await this.socketConnection;
@@ -530,6 +542,7 @@ export default class ApiUtils {
             if ("code" in response) {
                 this.socketSession = null;
                 this.closeSocket();
+                this.requestSocketReconnect();
                 return;
             }
 
@@ -547,10 +560,18 @@ export default class ApiUtils {
         }
     }
 
+    private requestSocketReconnect(): void {
+        if (!this.isSocketSessionSuspended) {
+            this.socketReconnectListeners.forEach((listener) => listener());
+        }
+    }
+
     private closeSocket(): void {
         const socket = this.socket;
         this.socket = null;
         this.socketConnection = null;
+        this.cancelSocketConnection?.();
+        this.cancelSocketConnection = null;
         socket?.close();
     }
 
