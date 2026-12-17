@@ -1,4 +1,5 @@
 import axios, { isAxiosError } from "axios";
+import { waitFor } from "@testing-library/react-native";
 import ApiUtils from "../../src/utils/api-utils";
 
 jest.mock("axios");
@@ -142,11 +143,11 @@ describe("ApiUtils", () => {
         );
         jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
 
-        await apiUtils.refreshSocketSession();
+        const refresh = apiUtils.refreshSocketSession();
+        await waitFor(() => expect(storage.get).toHaveBeenCalled());
         apiUtils.suspendSocketSession();
         resolveToken?.("access-token");
-        await Promise.resolve();
-        await Promise.resolve();
+        await refresh;
 
         expect(MockWebSocket.instances).toHaveLength(0);
     });
@@ -183,12 +184,12 @@ describe("ApiUtils", () => {
             .mockResolvedValueOnce("access-token");
         jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
 
-        await apiUtils.refreshSocketSession();
+        const refresh = apiUtils.refreshSocketSession();
+        await waitFor(() => expect(storage.get).toHaveBeenCalled());
         apiUtils.suspendSocketSession();
-        await apiUtils.refreshSocketSession();
+        const resumed = apiUtils.refreshSocketSession();
         resolveOldToken?.("access-token");
-        await Promise.resolve();
-        await Promise.resolve();
+        await Promise.all([refresh, resumed]);
 
         expect(MockWebSocket.instances).toHaveLength(1);
     });
@@ -206,8 +207,10 @@ describe("ApiUtils", () => {
         expect(listener).not.toHaveBeenCalled();
     });
 
-    it("does not reconnect a rejected socket session", async () => {
+    it("requests session renewal after a socket subscription is rejected", async () => {
         const { apiUtils, storage } = createApiUtils();
+        const reconnect = jest.fn();
+        apiUtils.addSocketReconnectListener(reconnect);
         storage.get.mockResolvedValue("access-token");
         jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
         await apiUtils.refreshSocketSession();
@@ -215,6 +218,7 @@ describe("ApiUtils", () => {
             data: JSON.stringify({ code: "INVALID_TOKEN", message: "Sesión no válida" })
         });
         expect(axios.post).toHaveBeenCalledTimes(1);
+        expect(reconnect).toHaveBeenCalledTimes(1);
     });
 
     it("creates a socket session when its renewal fails", async () => {
@@ -230,20 +234,38 @@ describe("ApiUtils", () => {
         expect(MockWebSocket.instances[1].url).toBe("wss://api.example.test/events/socket-2");
     });
 
-    it("keeps the session and waits for the next refresh when the socket handshake is rejected", async () => {
+    it("reports a failed handshake and preserves the session for reconnection", async () => {
         const { apiUtils, storage } = createApiUtils();
         storage.get.mockResolvedValue("access-token");
         jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
         MockWebSocket.autoOpen = false;
-        await apiUtils.refreshSocketSession();
+        const refresh = apiUtils.refreshSocketSession();
+        await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
         MockWebSocket.instances[0].onerror?.();
-        MockWebSocket.instances[0].onclose?.();
-        await Promise.resolve();
+        await expect(refresh).resolves.toMatchObject({ success: false });
         expect(axios.post).toHaveBeenCalledTimes(1);
         expect(MockWebSocket.instances).toHaveLength(1);
         MockWebSocket.autoOpen = true;
         await apiUtils.refreshSocketSession();
         expect(axios.post).toHaveBeenCalledTimes(2);
+        expect(MockWebSocket.instances).toHaveLength(2);
+    });
+
+    it("settles a pending handshake when suspended without waiting for a close event", async () => {
+        const { apiUtils, storage } = createApiUtils();
+        const reconnect = jest.fn();
+        apiUtils.addSocketReconnectListener(reconnect);
+        storage.get.mockResolvedValue("access-token");
+        jest.mocked(axios.post).mockResolvedValue({ data: SOCKET_SESSION });
+        MockWebSocket.autoOpen = false;
+        const refresh = apiUtils.refreshSocketSession();
+        await waitFor(() => expect(MockWebSocket.instances).toHaveLength(1));
+        MockWebSocket.instances[0].close.mockImplementation(() => undefined);
+        apiUtils.suspendSocketSession();
+        await expect(refresh).resolves.toMatchObject({ success: false });
+        expect(reconnect).not.toHaveBeenCalled();
+        MockWebSocket.autoOpen = true;
+        await expect(apiUtils.refreshSocketSession()).resolves.toMatchObject({ success: true });
         expect(MockWebSocket.instances).toHaveLength(2);
     });
 

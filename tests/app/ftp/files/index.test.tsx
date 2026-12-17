@@ -1,6 +1,7 @@
 import React from "react";
 import { act, fireEvent, render, screen } from "@testing-library/react-native";
-import { Text } from "react-native";
+import { AppState, Text } from "react-native";
+import { useIsFocused } from "@react-navigation/native";
 import Files from "../../../../src/app/ftp/files";
 import { useAppContext } from "../../../../src/components/app-context-provider";
 import List from "../../../../src/components/list";
@@ -11,7 +12,7 @@ import type { SocketNotification } from "../../../../src/types/socket-session";
 const DIRECTORY: FtpDirectoryState = { dir: " ", content: [{ name: "old.txt", type: "FILE" }], version: "1" };
 const NAVIGATION = { replace: jest.fn() };
 
-jest.mock("@react-navigation/native", () => ({ useNavigation: jest.fn(), useIsFocused: () => true }));
+jest.mock("@react-navigation/native", () => ({ useNavigation: jest.fn(), useIsFocused: jest.fn(() => true) }));
 jest.mock("react-native-safe-area-context", () => ({ useSafeAreaInsets: () => ({ bottom: 0 }) }));
 jest.mock("../../../../src/components/app-context-provider", () => ({ useAppContext: jest.fn() }));
 jest.mock("../../../../src/components/list", () => ({ __esModule: true, default: jest.fn() }));
@@ -141,4 +142,44 @@ test("commits a remote path only after the target listing succeeds", async () =>
     await fireEvent.press(screen.getByText("docs"));
     expect(visibleDirectory).toEqual({ dir: "docs", content: DIRECTORY.content, version: "3" });
     expect(getDirectory.mock.calls).toEqual([[" "], ["docs"], [" "], ["docs"]]);
+});
+
+test.each([true, false])("refreshes on resume only when the remote screen is focused: %s", async (isFocused) => {
+    jest.mocked(useIsFocused).mockReturnValue(isFocused);
+    const { useNavigation } = jest.requireMock("@react-navigation/native");
+    useNavigation.mockReturnValue(NAVIGATION);
+    const executeApiRequest = jest.fn().mockResolvedValue({
+        success: true,
+        data: { entries: DIRECTORY.content, version: DIRECTORY.version }
+    });
+    jest.mocked(useAppContext).mockReturnValue({
+        ftpDirectory: DIRECTORY,
+        setFtpDirectory: jest.fn(),
+        isAuthenticated: true,
+        pendingFtpDir: null,
+        pendingStorageLoad: { current: null },
+        setModifyFtpFile: jest.fn()
+    } as never);
+    jest.mocked(useOperationContext).mockReturnValue({
+        executeApiRequest,
+        addFtpChangeListener: () => jest.fn(),
+        setFtpSocketActive: jest.fn()
+    } as never);
+    jest.mocked(List).mockImplementation(() => <></>);
+    const subscription = jest.spyOn(AppState, "addEventListener").mockImplementation(() => ({ remove: jest.fn() }));
+    subscription.mockClear();
+    const view = await render(<Files />);
+    const [, onChange] = subscription.mock.calls[0];
+    executeApiRequest.mockClear();
+    await act(() => onChange("background"));
+    expect(executeApiRequest).not.toHaveBeenCalled();
+    await act(() => onChange("active"));
+    expect(executeApiRequest).toHaveBeenCalledTimes(isFocused ? 1 : 0);
+    if (isFocused) {
+        expect(executeApiRequest).toHaveBeenCalledWith(expect.any(Function), { isBackground: true, showError: true });
+    }
+
+    await view.unmount();
+    subscription.mockRestore();
+    jest.mocked(useIsFocused).mockReturnValue(true);
 });
