@@ -15,7 +15,10 @@ import java.io.File
 import java.io.IOException
 import java.io.InputStream
 import java.io.RandomAccessFile
+import java.net.SocketException
+import java.net.SocketTimeoutException
 import java.net.URLEncoder
+import java.net.UnknownHostException
 import java.nio.charset.StandardCharsets
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
@@ -29,6 +32,8 @@ import okhttp3.MultipartBody
 import okhttp3.Request
 import okhttp3.RequestBody
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.Response
+import okio.Buffer
 import okio.BufferedSink
 import org.apache.commons.compress.archivers.ArchiveInputStream
 import org.apache.commons.compress.archivers.ArchiveStreamFactory
@@ -434,9 +439,7 @@ class FileOperationEngine(
         registerCall(record.id, call)
         try {
             network { call.execute() }.use { response ->
-                if (!response.isSuccessful) {
-                    throw ApiException(network { response.body?.string() }, response.code)
-                }
+                checkResponse(response)
 
                 val contentLength = response.body?.contentLength() ?: -1L
                 if (contentLength >= 0 && contentLength != expectedSize) {
@@ -496,10 +499,8 @@ class FileOperationEngine(
         registerCall(record.id, call)
         try {
             network { call.execute() }.use { response ->
+                checkResponse(response)
                 val responseBody = network { response.body?.string() }.orEmpty()
-                if (!response.isSuccessful) {
-                    throw ApiException(responseBody, response.code)
-                }
 
                 val version = response.header("Data-Version") ?: throw IllegalStateException("Falta la versión del directorio")
                 record.result = JSONObject().put("entries", JSONArray(responseBody)).put("version", version)
@@ -542,10 +543,8 @@ class FileOperationEngine(
         registerCall(record.id, call)
         try {
             network { call.execute() }.use { response ->
+                checkResponse(response)
                 val body = network { response.body?.string() }.orEmpty()
-                if (!response.isSuccessful) {
-                    throw ApiException(body, response.code)
-                }
 
                 record.result = if (record.operation == FileOperationRecord.OPERATION_REMOTE_MOVE) {
                     val directories = JSONObject(body)
@@ -1162,10 +1161,8 @@ class FileOperationEngine(
         registerCall(record.id, call)
         try {
             network { call.execute() }.use { response ->
+                checkResponse(response)
                 val body = network { response.body?.string() }.orEmpty()
-                if (!response.isSuccessful) {
-                    throw ApiException(body, response.code)
-                }
 
                 val version = response.header("Data-Version")
                     ?: throw IllegalStateException("Falta Data-Version en la subida")
@@ -1185,10 +1182,8 @@ class FileOperationEngine(
         registerCall(record.id, call)
         try {
             network { call.execute() }.use { response ->
+                checkResponse(response)
                 val body = network { response.body?.string() }.orEmpty()
-                if (!response.isSuccessful) {
-                    throw ApiException(body, response.code)
-                }
 
                 return body
             }
@@ -1200,10 +1195,26 @@ class FileOperationEngine(
     private fun executeCleanup(token: String, request: Request): Unit {
         val authorized = request.newBuilder().header("Authorization", "Bearer $token").build()
         remoteTransferClient.newCall(authorized).execute().use { response ->
-            if (!response.isSuccessful) {
-                throw ApiException(response.body?.string(), response.code)
-            }
+            checkResponse(response)
         }
+    }
+
+    /** Preserves received API error data when reading the response ends with an I/O failure */
+    private fun checkResponse(response: Response): Unit {
+        if (response.isSuccessful) {
+            return
+        }
+
+        val buffer = Buffer()
+        var failure: IOException? = null
+        try {
+            response.body?.source()?.let { source -> buffer.writeAll(source) }
+        } catch (error: IOException) {
+            failure = error
+        }
+
+        val charset = response.body?.contentType()?.charset(StandardCharsets.UTF_8) ?: StandardCharsets.UTF_8
+        throw ApiException(buffer.readString(charset), response.code, failure)
     }
 
     private fun createOwnedStage(record: FileOperationRecord, directory: File, isDirectory: Boolean): File {
@@ -1391,7 +1402,11 @@ class FileOperationEngine(
         try {
             return action()
         } catch (error: IOException) {
-            throw RemoteConnectionException(error)
+            if (error is UnknownHostException || error is SocketException || error is SocketTimeoutException) {
+                throw RemoteConnectionException(error)
+            }
+
+            throw error
         }
     }
 
@@ -1439,7 +1454,7 @@ class FileOperationEngine(
         }
     }
 
-    private class ApiException(body: String?, val status: Int) : RuntimeException() {
+    private class ApiException(body: String?, val status: Int, cause: Throwable? = null) : RuntimeException(cause) {
         val apiError = runCatching {
             JSONObject(body.orEmpty()).takeIf { error -> error.opt("code") is String && error.opt("message") is String }
         }.getOrNull()
