@@ -28,6 +28,9 @@ import { useAppStateContext } from "./app-context-provider";
 
 const OperationContext = createContext<OperationContextType>({} as OperationContextType);
 const SOCKET_SESSION_REFRESH_INTERVAL = 600000;
+const SOCKET_RETRY_LIMIT = 3;
+const SOCKET_RETRY_INTERVAL = 1000;
+const SOCKET_RECOVERY_INTERVAL = 15000;
 
 function isListViewMode(value: unknown): value is ListViewMode {
     return value === "LIST" || value === "SMALL_ICONS" || value === "LARGE_ICONS";
@@ -250,26 +253,60 @@ export default function OperationProvider(props: PropsWithChildren) {
     }, [isAuthenticated, setFtpDirectory, setModifyFtpFile, setPendingFtpDir]);
 
     useEffect(() => {
-        let refreshInterval: ReturnType<typeof setInterval> | null = null;
-        const stopSocketSession = (): void => {
-            if (refreshInterval) {
-                clearInterval(refreshInterval);
-                refreshInterval = null;
+        let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+        let isActive = false;
+        let generation = 0;
+        let retries = 0;
+        const clearRefreshTimer = (): void => {
+            if (refreshTimer !== null) {
+                clearTimeout(refreshTimer);
+                refreshTimer = null;
             }
-
-            apiUtils.suspendSocketSession();
         };
-        const startSocketSession = (): void => {
-            if (!isAuthenticated || !isFtpSocketActive || refreshInterval) {
+        const refreshSocketSession = async (): Promise<void> => {
+            clearRefreshTimer();
+            const requestGeneration = generation;
+            const result = await executeApiRequest((client) => client.refreshSocketSession(), { isBackground: true });
+            if (!isActive || requestGeneration !== generation || refreshTimer !== null) {
                 return;
             }
 
-            void executeApiRequest((client) => client.refreshSocketSession(), { isBackground: true });
-            refreshInterval = setInterval(
-                () => void executeApiRequest((client) => client.refreshSocketSession(), { isBackground: true }),
-                SOCKET_SESSION_REFRESH_INTERVAL
-            );
+            let delay = SOCKET_SESSION_REFRESH_INTERVAL;
+            if (result.success) {
+                retries = 0;
+            } else {
+                delay = SOCKET_RECOVERY_INTERVAL;
+                if (retries < SOCKET_RETRY_LIMIT) {
+                    retries++;
+                    delay = retries * SOCKET_RETRY_INTERVAL;
+                }
+            }
+
+            refreshTimer = setTimeout(() => void refreshSocketSession(), delay);
         };
+        const stopSocketSession = (): void => {
+            isActive = false;
+            generation++;
+            clearRefreshTimer();
+            apiUtils.suspendSocketSession();
+        };
+        const startSocketSession = (): void => {
+            if (!isAuthenticated || !isFtpSocketActive || isActive) {
+                return;
+            }
+
+            isActive = true;
+            retries = 0;
+            void refreshSocketSession();
+        };
+        const removeReconnectListener = apiUtils.addSocketReconnectListener(() => {
+            if (!isActive) {
+                return;
+            }
+
+            clearRefreshTimer();
+            refreshTimer = setTimeout(() => void refreshSocketSession(), SOCKET_RETRY_INTERVAL);
+        });
         const subscription = AppState.addEventListener("change", (state) => {
             if (state === "active") {
                 startSocketSession();
@@ -284,18 +321,9 @@ export default function OperationProvider(props: PropsWithChildren) {
 
         return () => {
             subscription.remove();
+            removeReconnectListener();
             stopSocketSession();
         };
-    }, [apiUtils, executeApiRequest, isAuthenticated, isFtpSocketActive]);
-
-    useEffect(() => {
-        return apiUtils.addSocketReconnectListener(() => {
-            if (!isAuthenticated || !isFtpSocketActive || AppState.currentState !== "active") {
-                return;
-            }
-
-            void executeApiRequest((client) => client.refreshSocketSession(), { isBackground: true });
-        });
     }, [apiUtils, executeApiRequest, isAuthenticated, isFtpSocketActive]);
 
     if (!isInitialized) {
