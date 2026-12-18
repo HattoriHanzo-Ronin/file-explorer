@@ -131,6 +131,12 @@ flowchart TD
 
 Android updates its media index after local changes and downloads, including reconciliation after interrupted operations. Indexing runs independently of the operation result. Local file operations commit before updating the thumbnail cache, so cache failures leave the committed result intact.
 
+### Remote updates and errors
+
+The remote socket pauses when the app leaves the foreground or the Network files screen loses focus. Returning to the foreground reloads the current remote directory when that screen is still active and reconnects the socket. Failed connections receive three retries after 1, 2 and 3 seconds, followed by another attempt every 15 seconds while the app and screen remain active. Connected sessions are renewed every 10 minutes.
+
+API errors retain their code, message and details rather than becoming generic connection failures. The native upload client can receive early HTTP errors while sending a multipart body over HTTP/2, and preserves a complete error response even if reading it ends with a stream reset. Connection failures use the server connection message; unrecognized failures use the generic operation failure message.
+
 ### Received files
 
 Files received from another app are prepared in private storage for upload. Their records support cleanup when a share is cancelled or finished, and stale pending shares are checked on startup. A pending share becomes eligible for cleanup after 15 minutes without activity; preparation and active uploads are protected from expiry.
@@ -200,6 +206,7 @@ pnpm test --runInBand
 The Jest suite runs the application shell with native navigation adapters mocked and covers the core application logic:
 
 - `ApiUtils`: API responses, remote validation, directory versions, socket lifecycle and thumbnails.
+- `OperationProvider` and the remote files screen: socket retry timing, suspension, reconnection and directory refresh when the app resumes.
 - `AuthUtils`: login, token persistence, session restoration and cleanup.
 - `LoadingUtils` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
 - `LocalFileManager` and `RemoteFileManager`: local and remote operations, collisions, background-operation state and completion handling.
