@@ -1,3 +1,4 @@
+import { FILE_OPERATION_NOTIFICATION_TEXTS } from "../../../src/constants/file-operations";
 import LocalFileManager from "../../../src/utils/operations/local-file-manager";
 import type { FileOperationSnapshot } from "../../../src/types/file-operations";
 
@@ -33,6 +34,35 @@ function createManager() {
 }
 
 describe("LocalFileManager", () => {
+    it.each(["copy", "move"] as const)("preserves the storage full error after a local %s fails", async (operation) => {
+        const { listener, localFileOperation, manager } = createManager();
+        const error = { code: "LOCAL_STORAGE_FULL", message: FILE_OPERATION_NOTIFICATION_TEXTS.insufficientSpace };
+        const start = operation === "copy" ? localFileOperation.startCopy : localFileOperation.startMove;
+        start.mockImplementation(async () => {
+            void Promise.resolve().then(() => {
+                listener()({
+                    id: "full-storage",
+                    operation: operation === "copy" ? "LOCAL_COPY" : "LOCAL_MOVE",
+                    status: "FAILED",
+                    bytesTransferred: 0,
+                    totalBytes: 1024,
+                    revision: 1,
+                    remoteDir: "",
+                    destinationDir: "",
+                    localDir: "/storage/destination",
+                    error
+                });
+            });
+            return "full-storage";
+        });
+        await expect(
+            manager[operation]({
+                items: [{ path: "/storage/source.txt", type: "file" }],
+                destination: "/storage/destination"
+            })
+        ).resolves.toEqual({ success: false, error });
+    });
+
     it("lists a directory and stores its version", async () => {
         const { localFileOperation, manager } = createManager();
         localFileOperation.readDir.mockResolvedValue([
