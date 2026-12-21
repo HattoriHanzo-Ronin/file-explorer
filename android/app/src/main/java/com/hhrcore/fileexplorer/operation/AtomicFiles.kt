@@ -1,9 +1,63 @@
 package com.hhrcore.fileexplorer.operation
 
+import android.system.ErrnoException
+import android.system.Os
 import android.system.OsConstants
 import java.io.File
+import java.io.IOException
 
 object AtomicFiles {
+    private const val DIRECTORY_MODE = 0x1FF
+
+    /**
+     * Creates a directory without discarding filesystem errors
+     *
+     * @param directory Directory path
+     * @return Whether the directory was created
+     */
+    fun createDirectory(directory: File): Boolean {
+        try {
+            Os.mkdir(directory.path, DIRECTORY_MODE)
+            return true
+        } catch (error: ErrnoException) {
+            if (error.errno == OsConstants.EEXIST) {
+                return false
+            }
+
+            throw error
+        }
+    }
+
+    /**
+     * Creates missing parent directories without discarding filesystem errors
+     *
+     * @param directory Directory path
+     */
+    fun createDirectories(directory: File): Unit {
+        if (directory.isDirectory) {
+            return
+        }
+
+        directory.parentFile?.let(::createDirectories)
+        if (!createDirectory(directory) && !directory.isDirectory) {
+            throw IllegalStateException("No se pudo crear ${directory.path}")
+        }
+    }
+
+    /**
+     * Recognizes native storage errors, including createNewFile failures that only retain strerror
+     *
+     * @param error Filesystem failure
+     * @return Whether space or a filesystem quota was exhausted
+     */
+    fun isStorageFull(error: Throwable): Boolean = generateSequence(error) { cause -> cause.cause }.any { cause ->
+        when (cause) {
+            is ErrnoException -> cause.errno == OsConstants.ENOSPC || cause.errno == OsConstants.EDQUOT
+            is IOException -> cause.message == Os.strerror(OsConstants.ENOSPC) || cause.message == Os.strerror(OsConstants.EDQUOT)
+            else -> false
+        }
+    }
+
     /**
      * Reserves a unique file or directory path
      *
@@ -22,7 +76,7 @@ object AtomicFiles {
                 continue
             }
 
-            val created = if (directory) target.mkdir() else target.createNewFile()
+            val created = if (directory) createDirectory(target) else target.createNewFile()
             if (created) {
                 return target
             }
@@ -60,7 +114,7 @@ object AtomicFiles {
                     LocalPathLocks.releaseClaim(owner, LocalPathLocks.claim(target, true))
                     index++
                 }
-                else -> throw IllegalStateException("No se pudo renombrar ${source.path} ($error)")
+                else -> throw IllegalStateException("No se pudo renombrar ${source.path} ($error)", ErrnoException("rename", error))
             }
         }
     }
