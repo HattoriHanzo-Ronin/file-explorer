@@ -151,6 +151,11 @@ class FileOperationEngine(
                         "message", record.notificationTexts.optString("serverConnection", record.notificationTexts.optString("failed"))
                     )
                 }
+                AtomicFiles.isStorageFull(error) -> {
+                    JSONObject().put("code", "LOCAL_STORAGE_FULL").put(
+                        "message", record.notificationTexts.optString("insufficientSpace", record.notificationTexts.optString("failed"))
+                    )
+                }
                 else -> null
             }
             val paths = record.mediaPaths + mediaPathsForRecovery(record.createdPaths)
@@ -391,18 +396,10 @@ class FileOperationEngine(
                 }
                 val localFile = if (parts.size == 1) localRoot else File(localRoot, parts.drop(1).joinToString("/"))
                 if (entry.getString("type") == "DIR") {
-                    if (!localFile.mkdirs() && !localFile.isDirectory) {
-                        throw IllegalStateException("No se pudo crear ${localFile.path}")
-                    }
+                    AtomicFiles.createDirectories(localFile)
                 } else {
                     val size = entry.getLong("size")
-                    localFile.parentFile?.let { parent ->
-                        if (!parent.exists()) {
-                            if (!parent.mkdirs() && !parent.isDirectory) {
-                                throw IllegalStateException("No se pudo crear ${parent.path}")
-                            }
-                        }
-                    }
+                    localFile.parentFile?.let(AtomicFiles::createDirectories)
 
                     if (parts.size > 1 && !localFile.createNewFile()) {
                         throw IllegalStateException("El archivo ya existe: ${localFile.path}")
@@ -709,7 +706,7 @@ class FileOperationEngine(
         checkCancelled(record.id)
         record.currentFileName = source.name
         if (source.isDirectory) {
-            if (!reserved && !destination.mkdir()) {
+            if (!reserved && !AtomicFiles.createDirectory(destination)) {
                 throw IllegalStateException("No se pudo crear ${destination.path}")
             }
 
@@ -718,11 +715,7 @@ class FileOperationEngine(
             return
         }
 
-        destination.parentFile?.let {
-            if (!it.exists() && !it.mkdirs()) {
-                throw IllegalStateException("No se pudo crear ${it.path}")
-            }
-        }
+        destination.parentFile?.let(AtomicFiles::createDirectories)
 
         if (!reserved && !destination.createNewFile()) {
             throw IllegalStateException("El archivo ya existe: ${destination.path}")
@@ -814,11 +807,9 @@ class FileOperationEngine(
                 val output = safeArchiveDestination(destination, entry.name)
                 record.currentFileName = entry.name
                 if (entry.isDirectory) {
-                    if (!output.mkdirs() && !output.isDirectory) {
-                        throw IllegalStateException("No se pudo crear ${output.path}")
-                    }
+                    AtomicFiles.createDirectories(output)
                 } else {
-                    output.parentFile?.mkdirs()
+                    output.parentFile?.let(AtomicFiles::createDirectories)
                     output.outputStream().buffered().use { stream ->
                         val buffer = ByteArray(BUFFER_SIZE)
                         while (true) {
@@ -872,11 +863,8 @@ class FileOperationEngine(
                 val output = safeArchiveDestination(destination, entry.name)
                 record.currentFileName = entry.name
                 if (entry.isDirectory) {
-                    if (!output.mkdirs() && !output.isDirectory) {
-                        throw IllegalStateException("No se pudo crear ${output.path}")
-                    }
+                    AtomicFiles.createDirectories(output)
                 } else {
-                    output.parentFile?.mkdirs()
                     copyExtractedStream(record, archive, output)
                 }
             }
@@ -884,7 +872,7 @@ class FileOperationEngine(
     }
 
     private fun copyExtractedStream(record: FileOperationRecord, input: InputStream, output: File): Unit {
-        output.parentFile?.mkdirs()
+        output.parentFile?.let(AtomicFiles::createDirectories)
         output.outputStream().buffered().use { stream ->
             val buffer = ByteArray(BUFFER_SIZE)
             while (true) {
@@ -1222,7 +1210,7 @@ class FileOperationEngine(
             val file = File(directory, ".file-explorer-${record.id}-${UUID.randomUUID()}")
             record.pendingStagePath = file.path
             persist(record)
-            val created = if (isDirectory) file.mkdir() else file.createNewFile()
+            val created = if (isDirectory) AtomicFiles.createDirectory(file) else file.createNewFile()
             if (!created) {
                 record.pendingStagePath = null
                 persist(record)
@@ -1276,7 +1264,7 @@ class FileOperationEngine(
                         LocalPathLocks.releaseClaim(record.id, LocalPathLocks.claim(target, true))
                         index++
                     }
-                    else -> throw IllegalStateException("No se pudo reservar ${target.path} ($error)")
+                    else -> throw IllegalStateException("No se pudo reservar ${target.path} ($error)", ErrnoException("rename", error))
                 }
             }
         } catch (error: Throwable) {

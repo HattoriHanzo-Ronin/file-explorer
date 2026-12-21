@@ -100,7 +100,11 @@ class FileOperationModule(context: ReactApplicationContext, dependencies: Native
             AtomicFiles.reserve(folder, name, true, owner)
             promise.resolve(true)
         } catch (error: Throwable) {
-            promise.reject("LOCAL_MKDIR_FAILED", error.message, error)
+            if (AtomicFiles.isStorageFull(error)) {
+                promise.resolve(false)
+            } else {
+                promise.reject("LOCAL_MKDIR_FAILED", error.message, error)
+            }
         } finally {
             LocalPathLocks.release(owner)
         }
@@ -139,7 +143,11 @@ class FileOperationModule(context: ReactApplicationContext, dependencies: Native
                 }
                 promise.resolve(true)
             } catch (error: Throwable) {
-                promise.reject("LOCAL_RENAME_FAILED", error.message, error)
+                if (AtomicFiles.isStorageFull(error)) {
+                    promise.resolve(false)
+                } else {
+                    promise.reject("LOCAL_RENAME_FAILED", error.message, error)
+                }
             } finally {
                 LocalPathLocks.release(owner)
             }
