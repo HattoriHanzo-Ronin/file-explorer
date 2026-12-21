@@ -131,6 +131,8 @@ flowchart TD
 
 Android updates its media index after local changes and downloads, including reconciliation after interrupted operations. Indexing runs independently of the operation result. Local file operations commit before updating the thumbnail cache, so cache failures leave the committed result intact.
 
+Local filesystem failures caused by insufficient space (`ENOSPC`) or an exhausted local quota (`EDQUOT`) produce `LOCAL_STORAGE_FULL`. The existing dialogs and Android notifications show a specific destination storage message, and the operation follows its existing rollback and cleanup flow. Directory creation and destination reservation preserve the filesystem cause so failures during preparation can be identified too. Remote storage quota errors remain the API's responsibility.
+
 ### Remote updates and errors
 
 The remote socket pauses when the app leaves the foreground or the Network files screen loses focus. Returning to the foreground reloads the current remote directory when that screen is still active and reconnects the socket. Failed connections receive three retries after 1, 2 and 3 seconds, followed by another attempt every 15 seconds while the app and screen remain active. Connected sessions are renewed every 10 minutes.
@@ -209,7 +211,7 @@ The Jest suite runs the application shell with native navigation adapters mocked
 - `OperationProvider` and the remote files screen: socket retry timing, suspension, reconnection and directory refresh when the app resumes.
 - `AuthUtils`: login, token persistence, session restoration and cleanup.
 - `LoadingUtils` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
-- `LocalFileManager` and `RemoteFileManager`: local and remote operations, collisions, background-operation state and completion handling.
+- `LocalFileManager` and `RemoteFileManager`: local and remote operations, collisions, background-operation state, completion handling and propagation of local storage exhaustion errors.
 - `UiUtils` and the overflow menu: operation messages, dialog submission and validation feedback.
 - Directory search: combined name and extension filters, clearing and hiding search, directory changes, disappearing extensions and filtered selection in local and remote listings.
 
