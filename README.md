@@ -33,7 +33,7 @@ The Android application is the client of that system. Deployment, exposure to th
 | Android sharing       | Share local files with other apps and receive files for upload to the remote workspace                                                          |
 | File views            | List, compact-icon and large-icon modes, with the selected mode persisted between launches                                                      |
 | Directory search      | Filter the current local or remote folder instantly by name, extensions or both                                                                 |
-| Thumbnails            | Background generation and bounded caching of local image and video thumbnails, plus remote thumbnail availability checks                        |
+| Thumbnails            | Background generation and bounded caching of local image and video thumbnails, plus remote WebP thumbnail availability checks                   |
 | Synchronization       | Directory versions avoid redundant reloads; remote changes arrive through a socket while the app and Network files screen are active            |
 | Authentication        | JWT login, session restoration, refresh flow and secure token storage through the Android keychain                                              |
 | Interface             | System light/dark theme, selection mode, path navigation, contextual actions and Android back-button handling                                   |
@@ -133,6 +133,12 @@ Android updates its media index after local changes and downloads, including rec
 
 Local filesystem failures caused by insufficient space (`ENOSPC`) or an exhausted local quota (`EDQUOT`) produce `LOCAL_STORAGE_FULL`. The existing dialogs and Android notifications show a specific destination storage message, and the operation follows its existing rollback and cleanup flow. Directory creation and destination reservation preserve the filesystem cause so failures during preparation can be identified too. Remote storage quota errors remain the API's responsibility.
 
+### Images and thumbnails
+
+Application icons, backgrounds and loading visuals are bundled as WebP assets. Remote thumbnails are served by the API as WebP; the client checks their availability through `HEAD` and builds an authenticated image source for responses with `Content-Type: image/webp`. Pending and unavailable responses retain their existing handling. Thumbnail URLs use the original file name, including its extension.
+
+The Android thumbnail generator continues to create and cache local thumbnails as JPEG.
+
 ### Remote updates and errors
 
 The remote socket pauses when the app leaves the foreground or the Network files screen loses focus. Returning to the foreground reloads the current remote directory when that screen is still active and reconnects the socket. Failed connections receive three retries after 1, 2 and 3 seconds, followed by another attempt every 15 seconds while the app and screen remain active. Connected sessions are renewed every 10 minutes.
@@ -207,7 +213,7 @@ pnpm test --runInBand
 
 The Jest suite runs the application shell with native navigation adapters mocked and covers the core application logic:
 
-- `ApiUtils`: API responses, remote validation, directory versions, socket lifecycle and thumbnails.
+- `ApiUtils`: API responses, remote validation, directory versions, socket lifecycle, WebP thumbnail availability and authenticated image sources.
 - `OperationProvider` and the remote files screen: socket retry timing, suspension, reconnection and directory refresh when the app resumes.
 - `AuthUtils`: login, token persistence, session restoration and cleanup.
 - `LoadingUtils` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
