@@ -280,7 +280,7 @@ export default class ApiUtils {
             }
 
             const contentType = headers["content-type"];
-            return typeof contentType === "string" && contentType.startsWith("image/jpeg")
+            return typeof contentType === "string" && contentType.startsWith("image/webp")
                 ? "AVAILABLE"
                 : "UNAVAILABLE";
         });
