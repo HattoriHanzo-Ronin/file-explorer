@@ -63,11 +63,11 @@ export default function LoadingWindow() {
         <Modal animationType="fade" visible={visible} onShow={() => setShownAt(Date.now())}>
             <View style={[parent, { backgroundColor: theme.background }]}>
                 <Image
-                    source={require("../../assets/images/background.jpg")}
+                    source={require("../../assets/images/background.webp")}
                     resizeMode="cover"
                     style={[common.absoluteImage, common.contentBackgroundImage, backgroundImage]}
                 />
-                <Animated.Image style={imageStyle} source={require("../../assets/images/icon.png")} />
+                <Animated.Image style={imageStyle} source={require("../../assets/images/icon.webp")} />
             </View>
         </Modal>
     );
