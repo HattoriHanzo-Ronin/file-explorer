@@ -294,22 +294,25 @@ describe("ApiUtils", () => {
         expect(axios.get).toHaveBeenCalledWith(`${API_URL}/ftp`, { params: { dir: "pictures" } });
     });
 
-    it("maps thumbnail status responses without downloading the image", async () => {
-        const { apiUtils } = createApiUtils();
-        jest.mocked(axios.head).mockResolvedValue({ status: 200, headers: { "content-type": "image/jpeg" } });
-        await expect(apiUtils.getThumbnailStatus({ dir: "pictures", name: "photo.jpg" })).resolves.toEqual({
-            success: true,
-            data: "AVAILABLE"
-        });
-        expect(axios.head).toHaveBeenCalledWith(`${API_URL}/ftp/thumbnail/photo.jpg`, {
-            params: { dir: "pictures" },
-            validateStatus: expect.any(Function)
-        });
-    });
+    it.each(["image/webp", "image/webp; charset=binary"])(
+        "recognizes an available WebP thumbnail with %s",
+        async (contentType) => {
+            const { apiUtils } = createApiUtils();
+            jest.mocked(axios.head).mockResolvedValue({ status: 200, headers: { "content-type": contentType } });
+            await expect(apiUtils.getThumbnailStatus({ dir: "pictures", name: "photo.jpg" })).resolves.toEqual({
+                success: true,
+                data: "AVAILABLE"
+            });
+            expect(axios.head).toHaveBeenCalledWith(`${API_URL}/ftp/thumbnail/photo.jpg`, {
+                params: { dir: "pictures" },
+                validateStatus: expect.any(Function)
+            });
+        }
+    );
 
     it("builds an authenticated thumbnail source only when the thumbnail is available", async () => {
         const { apiUtils, storage } = createApiUtils();
-        jest.mocked(axios.head).mockResolvedValue({ status: 200, headers: { "content-type": "image/jpeg" } });
+        jest.mocked(axios.head).mockResolvedValue({ status: 200, headers: { "content-type": "image/webp" } });
         storage.get.mockResolvedValue("access-token");
         await expect(apiUtils.getThumbnail({ dir: "pictures", name: "photo.jpg" })).resolves.toEqual({
             success: true,
@@ -320,6 +323,24 @@ describe("ApiUtils", () => {
             }
         });
     });
+
+    it.each([
+        { status: 204, contentType: "image/webp", expected: "UNAVAILABLE" },
+        { status: 404, contentType: "image/webp", expected: "PENDING" },
+        { status: 200, contentType: "application/octet-stream", expected: "UNAVAILABLE" },
+        { status: 200, contentType: undefined, expected: "UNAVAILABLE" }
+    ])(
+        "omits the image source for thumbnail response $status / $contentType",
+        async ({ status, contentType, expected }) => {
+            const { apiUtils, storage } = createApiUtils();
+            jest.mocked(axios.head).mockResolvedValue({ status, headers: { "content-type": contentType } });
+            await expect(apiUtils.getThumbnail({ dir: "pictures", name: "photo.jpg" })).resolves.toEqual({
+                success: true,
+                data: { status: expected }
+            });
+            expect(storage.get).not.toHaveBeenCalled();
+        }
+    );
 
     it("keeps API errors returned by Axios", async () => {
         const { apiUtils } = createApiUtils();
