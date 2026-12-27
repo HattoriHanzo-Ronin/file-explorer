@@ -39,7 +39,7 @@ const AppDrawerContent = (props: DrawerContentComponentProps) => {
     return (
         <View style={app.drawerBackground}>
             <Image
-                source={require("./assets/images/back-nav.jpg")}
+                source={require("./assets/images/back-nav.webp")}
                 resizeMode="cover"
                 style={[common.absoluteImage, common.backgroundImage]}
             />
@@ -136,7 +136,7 @@ function ThemedApp() {
         <GestureHandlerRootView style={common.root}>
             <View style={common.background}>
                 <Image
-                    source={require("./assets/images/background.jpg")}
+                    source={require("./assets/images/background.webp")}
                     resizeMode="cover"
                     style={[common.absoluteImage, common.contentBackgroundImage]}
                 />

@@ -25,21 +25,21 @@ import FileSearch from "./file-search";
 import { FILE_SEARCH_TEXTS } from "../constants/ui";
 
 const FILE_ICONS: FileIcons = {
-    dir: require("../../assets/images/folder.png"),
-    file: require("../../assets/images/file.png"),
-    image: require("../../assets/images/image.png"),
-    video: require("../../assets/images/video.png"),
-    audio: require("../../assets/images/audio.png"),
-    compress: require("../../assets/images/compress.png"),
-    pdf: require("../../assets/images/pdf.png"),
-    word: require("../../assets/images/word.png"),
-    excel: require("../../assets/images/excel.png"),
-    power: require("../../assets/images/power.png"),
-    apk: require("../../assets/images/apk.png"),
-    exe: require("../../assets/images/exe.png"),
-    code: require("../../assets/images/code.png"),
-    text: require("../../assets/images/text.png"),
-    system: require("../../assets/images/system.png")
+    dir: require("../../assets/images/folder.webp"),
+    file: require("../../assets/images/file.webp"),
+    image: require("../../assets/images/image.webp"),
+    video: require("../../assets/images/video.webp"),
+    audio: require("../../assets/images/audio.webp"),
+    compress: require("../../assets/images/compress.webp"),
+    pdf: require("../../assets/images/pdf.webp"),
+    word: require("../../assets/images/word.webp"),
+    excel: require("../../assets/images/excel.webp"),
+    power: require("../../assets/images/power.webp"),
+    apk: require("../../assets/images/apk.webp"),
+    exe: require("../../assets/images/exe.webp"),
+    code: require("../../assets/images/code.webp"),
+    text: require("../../assets/images/text.webp"),
+    system: require("../../assets/images/system.webp")
 };
 const THUMBNAIL_RETRY_TIME = 2000;
 const MAX_TAP_DISTANCE = 10;
