@@ -31,14 +31,7 @@ export default function Login() {
     const [canRetrySession, setCanRetrySession] = useState<boolean>(false);
     const [canOpenFiles, setCanOpenFiles] = useState<boolean>(false);
     const submitting = useRef<boolean>(false);
-    const restoreSession = useCallback(async () => {
-        setCanRetrySession(false);
-        const result = await authManager.restoreSessionResult();
-        setCanOpenFiles(result.success);
-        setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
-    }, [authManager]);
-
-    async function handleLogin() {
+    const runAuthentication = useCallback(async (action: () => Promise<void>): Promise<void> => {
         if (submitting.current) {
             return;
         }
@@ -46,6 +39,23 @@ export default function Login() {
         submitting.current = true;
         setIsSubmitting(true);
         try {
+            await action();
+        } finally {
+            submitting.current = false;
+            setIsSubmitting(false);
+        }
+    }, []);
+    const restoreSession = useCallback(() => {
+        return runAuthentication(async () => {
+            setCanRetrySession(false);
+            const result = await authManager.restoreSessionResult();
+            setCanOpenFiles(result.success);
+            setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
+        });
+    }, [authManager, runAuthentication]);
+
+    async function handleLogin() {
+        await runAuthentication(async () => {
             const result = await authManager.login({ username, password });
             const details = result.success ? undefined : result.details;
             if (result.success) {
@@ -54,10 +64,7 @@ export default function Login() {
 
             setUsernameError(getValidationMessage(details, "username"));
             setPasswordError(getValidationMessage(details, "password"));
-        } finally {
-            submitting.current = false;
-            setIsSubmitting(false);
-        }
+        });
     }
 
     useEffect(() => {
@@ -103,7 +110,7 @@ export default function Login() {
                 {passwordError ? <Text style={login.error}>{passwordError}</Text> : null}
                 <Pressable disabled={isSubmitting} style={login.submitButton} onPress={() => void handleLogin()}>
                     {isSubmitting ? (
-                        <ActivityIndicator color={theme.text} />
+                        <ActivityIndicator accessible accessibilityRole="progressbar" color={theme.text} />
                     ) : (
                         <Text style={login.submitText}>Iniciar sesión</Text>
                     )}
