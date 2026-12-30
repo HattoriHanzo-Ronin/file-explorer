@@ -89,6 +89,20 @@ export default class TokenAuthManager implements AuthManager {
      * Closes the current authentication session
      */
     async logout() {
+        await this.logoutSession(true);
+    }
+
+    /** Returns the current authentication revision */
+    getRevision() {
+        return this.sessionRevision;
+    }
+
+    /**
+     * Retries logout once after renewing an expired access token
+     *
+     * @param canRetry Whether token renewal and another logout attempt are allowed
+     */
+    private async logoutSession(canRetry: boolean): Promise<void> {
         const { storage, apiClient } = this.dependencies;
         const refreshToken = await storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
         if (!refreshToken) {
@@ -106,19 +120,14 @@ export default class TokenAuthManager implements AuthManager {
         }
 
         if (result.error.code === "INVALID_TOKEN") {
-            if (await this.restoreSession()) {
-                await this.logout();
+            if (canRetry && (await this.restoreSession())) {
+                await this.logoutSession(false);
             }
 
             return;
         }
 
         UiUtils.showMessage(result.error);
-    }
-
-    /** Returns the current authentication revision */
-    getRevision() {
-        return this.sessionRevision;
     }
 
     private async restoreCurrentSession(requestRevision = this.sessionRevision): Promise<SessionRestoreResult> {
