@@ -98,8 +98,8 @@ flowchart TD
     UI[Screens and components] --> State[AppContextProvider]
     UI --> Context[OperationProvider]
     Context --> State
-    Context --> Auth[AuthUtils]
-    Context --> API[ApiUtils]
+    Context --> Auth[TokenAuthManager]
+    Context --> API[AxiosApiClient]
     Context --> Local[LocalFileManager]
     Context --> Remote[RemoteFileManager]
 
@@ -117,8 +117,8 @@ flowchart TD
 | ------------------------------ | ----------------------------------------------------------------------------------------------------------- |
 | Screens and components         | Render directories, collect input and trigger typed requests                                                |
 | App and operation contexts     | Expose shared state, compose dependencies and coordinate API/local request execution                        |
-| `AuthUtils`                    | Log in, restore or clear a session, refresh tokens and manage the Axios authorization interceptor           |
-| `ApiUtils`                     | Encapsulate the HTTP contract and normalize successful and failed responses                                 |
+| `AuthManager`                  | Log in, restore or clear a session, refresh tokens and coordinate secure token persistence                  |
+| `ApiClient`                    | Encapsulate the HTTP contract and normalize successful and failed responses                                 |
 | `LocalFileManager`             | Coordinate local listing, file operations, directory versions and restoration                               |
 | `RemoteFileManager`            | Coordinate uploads, downloads and remote file operations, progress and completion                           |
 | Interfaces and implementations | Isolate the filesystem, secure storage, permissions, thumbnails and native operations from React components |
@@ -151,7 +151,11 @@ Files received from another app are prepared in private storage for upload. Thei
 
 ### Session and token handling
 
-After login or refresh, `AuthUtils` installs the access token in an Axios request interceptor. The interceptor holds the active token in memory and adds the `Authorization` header to API requests. The previous interceptor is replaced when the session changes and removed on logout.
+`OperationProvider` creates a dedicated Axios instance and injects it into `AxiosApiClient`. Application consumers depend on the `ApiClient` and `AuthManager` interfaces; `TokenAuthManager` coordinates the Android token lifecycle through those contracts and secure storage.
+
+After login or refresh, `TokenAuthManager` supplies the access token to the API client. `AxiosApiClient` installs it in an interceptor on its injected HTTP instance and adds the `Authorization` header to requests. The previous interceptor is replaced when the token changes and removed on logout.
+
+The login button shows its activity indicator during credential submission, saved-session restoration and manual restoration retries. Logout permits one token renewal and one additional logout attempt when the API rejects the access token.
 
 The access token and refresh token are also stored through the generic `Storage` interface backed by `KeychainStorage`. This secure persistence lets native operations and other application components obtain the current token without depending on Axios, and supports session restoration after restarting the app. Tokens are removed after a successful logout or when their refresh flow is no longer valid. Token writes and deletion are ordered so an in-flight refresh cannot restore a session after logout. Non-secret interface preferences, such as the selected view mode, use the native SQLite-backed database.
 
@@ -213,10 +217,10 @@ pnpm test --runInBand
 
 The Jest suite runs the application shell with native navigation adapters mocked and covers the core application logic:
 
-- `ApiUtils`: API responses, remote validation, directory versions, socket lifecycle, WebP thumbnail availability and authenticated image sources.
+- `ApiClient`: API responses, remote validation, directory versions, socket lifecycle, WebP thumbnail availability and authenticated image sources.
 - `OperationProvider` and the remote files screen: socket retry timing, suspension, reconnection and directory refresh when the app resumes.
-- `AuthUtils`: login, token persistence, session restoration and cleanup.
-- `LoadingUtils` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
+- `AuthManager`: login, token persistence, session restoration and cleanup.
+- `LoadingManager` and `FileUtils`: concurrent loading state, validation, hashing and file classification.
 - `LocalFileManager` and `RemoteFileManager`: local and remote operations, collisions, background-operation state, completion handling and propagation of local storage exhaustion errors.
 - `UiUtils` and the overflow menu: operation messages, dialog submission and validation feedback.
 - Directory search: combined name and extension filters, clearing and hiding search, directory changes, disappearing extensions and filtered selection in local and remote listings.
@@ -238,7 +242,12 @@ file-explorer/
 |   |-- hooks/
 |   |-- styles/
 |   |-- types/
+|   |-- ui/                   # Loading state manager
 |   `-- utils/
+|       |-- api/
+|       |   `-- impl/
+|       |-- auth/
+|       |   `-- impl/
 |       |-- files/
 |       |   `-- impl/
 |       |-- operations/
