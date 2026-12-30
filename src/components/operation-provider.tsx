@@ -1,3 +1,4 @@
+import axios, { type AxiosInstance } from "axios";
 import { createContext, PropsWithChildren, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { DATABASE_KEYS } from "../constants/database";
@@ -10,8 +11,10 @@ import type { StorageRoot } from "../types/files";
 import type { LocalRequestOptions, LocalResponse } from "../types/local-response";
 import type { ListViewMode, MessageParams } from "../types/ui";
 import type { SocketNotification } from "../types/socket-session";
-import ApiUtils from "../utils/api-utils";
-import AuthUtils from "../utils/auth-utils";
+import type ApiClient from "../utils/api/api-client";
+import AxiosApiClient from "../utils/api/impl/axios-api-client";
+import type AuthManager from "../utils/auth/auth-manager";
+import TokenAuthManager from "../utils/auth/impl/token-auth-manager";
 import NativeLocalFileOperation from "../utils/files/impl/native-local-file-operation";
 import NativeRemoteFileOperation from "../utils/files/impl/native-remote-file-operation";
 import LoadingManager from "../ui/loading-manager";
@@ -82,26 +85,33 @@ export default function OperationProvider(props: PropsWithChildren) {
     const [remoteFileManager] = useState<RemoteFileManager>(
         () => new RemoteFileManager(remoteFileOperation, storage, permission, API_URL)
     );
-    const [apiUtils] = useState<ApiUtils>(() => new ApiUtils(remoteFileManager, storage, API_URL));
-    const [authUtils] = useState<AuthUtils>(() => new AuthUtils(setIsAuthenticated, setUser, apiUtils, storage));
+    const [httpClient] = useState<AxiosInstance>(() => axios.create());
+    const [apiClient] = useState<ApiClient>(() => {
+        return new AxiosApiClient({ remoteFileManager, storage, apiUrl: API_URL, httpClient });
+    });
+    const [authManager] = useState<AuthManager>(() => {
+        return new TokenAuthManager({ setIsAuthenticated, setUser, apiClient, storage });
+    });
     const [loadingManager] = useState<LoadingManager>(() => new LoadingManager(setIsLoading));
     const addFtpChangeListener = useCallback(
-        (listener: (notification: SocketNotification) => void): (() => void) => apiUtils.addFtpChangeListener(listener),
-        [apiUtils]
+        (listener: (notification: SocketNotification) => void): (() => void) => {
+            return apiClient.addFtpChangeListener(listener);
+        },
+        [apiClient]
     );
 
     const executeApiRequest = useCallback(
         async function executeApi<T>(
-            request: (apiUtils: ApiUtils) => Promise<ApiResponse<T>>,
+            request: (apiClient: ApiClient) => Promise<ApiResponse<T>>,
             options: ApiRequestOptions = {}
         ): Promise<ApiResponse<T>> {
             const { isBackground = false, showError = !isBackground } = options;
-            const executeRequest = () => request(apiUtils);
+            const executeRequest = () => request(apiClient);
             const runRequest = isBackground ? executeRequest : () => loadingManager.run(executeRequest);
-            const revision = authUtils.revision;
+            const revision = authManager.getRevision();
             let result = await runRequest();
             if (!result.success && result.error.code === "INVALID_TOKEN") {
-                const restoreResult = await authUtils.restoreSessionResult(revision);
+                const restoreResult = await authManager.restoreSessionResult(revision);
                 if (!restoreResult.success && restoreResult.error?.code === "NETWORK_ERROR") {
                     return { success: false, error: restoreResult.error };
                 }
@@ -117,7 +127,7 @@ export default function OperationProvider(props: PropsWithChildren) {
 
             return result;
         },
-        [apiUtils, authUtils, loadingManager]
+        [apiClient, authManager, loadingManager]
     );
 
     const executeLocalRequest = useCallback(
@@ -141,7 +151,7 @@ export default function OperationProvider(props: PropsWithChildren) {
 
     const contextValues: OperationContextType = {
         addFtpChangeListener,
-        authUtils,
+        authManager,
         executeApiRequest,
         executeLocalRequest,
         setFtpSocketActive,
@@ -237,11 +247,11 @@ export default function OperationProvider(props: PropsWithChildren) {
 
     useEffect(() => {
         void (async () => {
-            await apiUtils.restoreOperations();
+            await apiClient.restoreOperations();
             await localFileManager.restore();
-            apiUtils.clearSettledOperations();
+            apiClient.clearSettledOperations();
         })();
-    }, [apiUtils, localFileManager]);
+    }, [apiClient, localFileManager]);
 
     useEffect(() => {
         if (!isAuthenticated) {
@@ -287,7 +297,7 @@ export default function OperationProvider(props: PropsWithChildren) {
             isActive = false;
             generation++;
             clearRefreshTimer();
-            apiUtils.suspendSocketSession();
+            apiClient.suspendSocketSession();
         };
         const startSocketSession = (): void => {
             if (!isAuthenticated || !isFtpSocketActive || isActive) {
@@ -298,7 +308,7 @@ export default function OperationProvider(props: PropsWithChildren) {
             retries = 0;
             void refreshSocketSession();
         };
-        const removeReconnectListener = apiUtils.addSocketReconnectListener(() => {
+        const removeReconnectListener = apiClient.addSocketReconnectListener(() => {
             if (!isActive) {
                 return;
             }
@@ -323,7 +333,7 @@ export default function OperationProvider(props: PropsWithChildren) {
             removeReconnectListener();
             stopSocketSession();
         };
-    }, [apiUtils, executeApiRequest, isAuthenticated, isFtpSocketActive]);
+    }, [apiClient, executeApiRequest, isAuthenticated, isFtpSocketActive]);
 
     if (!isInitialized) {
         return null;

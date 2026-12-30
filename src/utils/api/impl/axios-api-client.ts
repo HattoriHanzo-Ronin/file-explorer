@@ -1,52 +1,42 @@
-import axios, { isAxiosError } from "axios";
-import { FILE_OPERATION_NOTIFICATION_TEXTS } from "../constants/file-operations";
-import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
-import type { ApiResponse } from "../types/api-response";
+import { isAxiosError, type AxiosInstance } from "axios";
+import type ApiClient from "../api-client";
+import type ApiClientDependencies from "../../../types/api/api-client";
+import { FILE_OPERATION_NOTIFICATION_TEXTS } from "../../../constants/file-operations";
+import type { ApiError, ApiValidationErrorDetail } from "../../../types/api-error";
+import type { ApiResponse } from "../../../types/api-response";
 import type {
     LoginRequest,
     LoginResponse,
     LogoutRequest,
     RefreshTokenRequest,
     RefreshTokenResponse
-} from "../types/auth";
+} from "../../../types/auth";
 import type {
     CreateDirectoryRequest,
-    CreateDirectoryResponse,
     CopyEntriesRequest,
-    CopyEntriesResponse,
     DeleteEntriesRequest,
-    DeleteEntriesResponse,
     FtpEntry,
-    GetDirectoryResponse,
     MoveEntriesRequest,
     MoveEntriesResponse,
     RenameEntryRequest,
-    RenameEntryResponse,
     ThumbnailRequest,
     ThumbnailResponse,
     ThumbnailStatus
-} from "../types/ftp";
-import type { UpdatePasswordRequest, UpdateUsernameRequest, UpdateUsernameResponse } from "../types/users";
-import type {
-    DownloadOperationRequest,
-    RemoteDirectoryOperationResult,
-    UploadOperationRequest
-} from "../types/file-operations";
-import type { SocketNotification, SocketSession } from "../types/socket-session";
-import type RemoteFileManager from "./operations/remote-file-manager";
-import type { Storage } from "./storage/storage";
-import { STORAGE_KEYS } from "../constants/storage";
+} from "../../../types/ftp";
+import type { UpdatePasswordRequest, UpdateUsernameRequest, UpdateUsernameResponse } from "../../../types/users";
+import type { DownloadOperationRequest, UploadOperationRequest } from "../../../types/file-operations";
+import type { SocketNotification, SocketSession } from "../../../types/socket-session";
+import { STORAGE_KEYS } from "../../../constants/storage";
 
 /**
  * API client
  *
  * @author HattoriHanzo-Ronin
  */
-export default class ApiUtils {
+export default class AxiosApiClient implements ApiClient {
     private static readonly AUTH_REQUEST_TIMEOUT_MS = 10000;
-    private readonly remoteFileManager: RemoteFileManager;
-    private readonly storage: Storage;
-    private readonly apiUrl: string;
+    private readonly dependencies: ApiClientDependencies<AxiosInstance>;
+    private authInterceptorId: number | null = null;
     private socket: WebSocket | null = null;
     private socketSession: SocketSession | null = null;
     private socketConnection: Promise<void> | null = null;
@@ -57,23 +47,21 @@ export default class ApiUtils {
     private isSocketSessionSuspended = true;
     private socketGeneration = 0;
 
-    constructor(remoteFileManager: RemoteFileManager, storage: Storage, apiUrl: string) {
-        this.remoteFileManager = remoteFileManager;
-        this.storage = storage;
-        this.apiUrl = apiUrl;
+    constructor(dependencies: ApiClientDependencies<AxiosInstance>) {
+        this.dependencies = dependencies;
     }
 
     /**
      * Restores persisted transfer state
      */
-    async restoreOperations(): Promise<void> {
-        await this.remoteFileManager.restore();
+    async restoreOperations() {
+        await this.dependencies.remoteFileManager.restore();
     }
 
     /**
      * Creates or renews the socket session
      */
-    async refreshSocketSession(): Promise<ApiResponse<void>> {
+    async refreshSocketSession() {
         this.isSocketSessionSuspended = false;
         if (this.socketSessionRequest) {
             return this.socketSessionRequest;
@@ -88,7 +76,7 @@ export default class ApiUtils {
     /**
      * Closes the current socket session
      */
-    async closeSocketSession(): Promise<void> {
+    async closeSocketSession() {
         const session = this.socketSession;
         this.suspendSocketSession();
         this.socketSession = null;
@@ -97,38 +85,38 @@ export default class ApiUtils {
         }
 
         await this.executeRequest(async () => {
-            await axios.delete(this.buildUrl(`socket-sessions/${session.id}`));
+            await this.dependencies.httpClient.delete(this.buildUrl(`socket-sessions/${session.id}`));
         });
     }
 
     /** Clears the local socket state */
-    clearSocketSession(): void {
+    clearSocketSession() {
         this.suspendSocketSession();
         this.socketSession = null;
     }
 
     /** Suspends the socket session */
-    suspendSocketSession(): void {
+    suspendSocketSession() {
         this.isSocketSessionSuspended = true;
         this.socketGeneration++;
         this.closeSocket();
     }
 
     /** Adds an FTP change listener */
-    addFtpChangeListener(listener: (notification: SocketNotification) => void): () => void {
+    addFtpChangeListener(listener: (notification: SocketNotification) => void) {
         this.ftpChangeListeners.add(listener);
         return () => this.ftpChangeListeners.delete(listener);
     }
 
     /** Adds a socket reconnection listener */
-    addSocketReconnectListener(listener: () => void): () => void {
+    addSocketReconnectListener(listener: () => void) {
         this.socketReconnectListeners.add(listener);
         return () => this.socketReconnectListeners.delete(listener);
     }
 
     /** Clears completed remote operations */
-    clearSettledOperations(): void {
-        this.remoteFileManager.clearSettled();
+    clearSettledOperations() {
+        this.dependencies.remoteFileManager.clearSettled();
     }
 
     /**
@@ -138,9 +126,9 @@ export default class ApiUtils {
      * @param params.remoteDir Remote directory
      * @returns Updated remote directory
      */
-    async upload(params: UploadOperationRequest): Promise<ApiResponse<RemoteDirectoryOperationResult>> {
+    async upload(params: UploadOperationRequest) {
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.upload(params);
+            const result = await this.dependencies.remoteFileManager.upload(params);
             if (!result.success) {
                 throw result.error;
             }
@@ -158,9 +146,9 @@ export default class ApiUtils {
      * @param params.localDir Local directory
      * @returns Download response
      */
-    download(params: DownloadOperationRequest): Promise<ApiResponse<void>> {
+    download(params: DownloadOperationRequest) {
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.download(params);
+            const result = await this.dependencies.remoteFileManager.download(params);
             if (!result.success) {
                 throw result.error;
             }
@@ -176,10 +164,10 @@ export default class ApiUtils {
      * @param request.password Password
      * @returns Login response
      */
-    async login(request: LoginRequest): Promise<ApiResponse<LoginResponse>> {
+    async login(request: LoginRequest) {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<LoginResponse>(this.buildUrl("auth"), request, {
-                timeout: ApiUtils.AUTH_REQUEST_TIMEOUT_MS
+            const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request, {
+                timeout: AxiosApiClient.AUTH_REQUEST_TIMEOUT_MS
             });
             return data;
         });
@@ -191,11 +179,15 @@ export default class ApiUtils {
      * @param request.refreshToken Refresh token
      * @returns Refresh token response
      */
-    async refreshToken(request: RefreshTokenRequest): Promise<ApiResponse<RefreshTokenResponse>> {
+    async refreshToken(request: RefreshTokenRequest) {
         return this.executeRequest(async () => {
-            const { data } = await axios.post<RefreshTokenResponse>(this.buildUrl("auth/refresh"), request, {
-                timeout: ApiUtils.AUTH_REQUEST_TIMEOUT_MS
-            });
+            const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(
+                this.buildUrl("auth/refresh"),
+                request,
+                {
+                    timeout: AxiosApiClient.AUTH_REQUEST_TIMEOUT_MS
+                }
+            );
             return data;
         });
     }
@@ -206,9 +198,9 @@ export default class ApiUtils {
      * @param request.refreshToken Refresh token
      * @returns Logout response
      */
-    async logout(request: LogoutRequest): Promise<ApiResponse<void>> {
+    async logout(request: LogoutRequest) {
         return this.executeRequest(async () => {
-            await axios.delete<void>(this.buildUrl("auth"), { data: request });
+            await this.dependencies.httpClient.delete<void>(this.buildUrl("auth"), { data: request });
         });
     }
 
@@ -219,9 +211,9 @@ export default class ApiUtils {
      * @param request.username New username
      * @returns Updated username
      */
-    async updateUsername(request: UpdateUsernameRequest): Promise<ApiResponse<UpdateUsernameResponse>> {
+    async updateUsername(request: UpdateUsernameRequest) {
         return this.executeRequest(async () => {
-            const { data } = await axios.put<UpdateUsernameResponse>(this.buildUrl("users"), {
+            const { data } = await this.dependencies.httpClient.put<UpdateUsernameResponse>(this.buildUrl("users"), {
                 ...request,
                 username: request.username.trim()
             });
@@ -236,9 +228,9 @@ export default class ApiUtils {
      * @param request.newPassword New password
      * @returns Update response
      */
-    async updatePassword(request: UpdatePasswordRequest): Promise<ApiResponse<void>> {
+    async updatePassword(request: UpdatePasswordRequest) {
         return this.executeRequest(async () => {
-            await axios.patch<void>(this.buildUrl("users/password"), request);
+            await this.dependencies.httpClient.patch<void>(this.buildUrl("users/password"), request);
         });
     }
 
@@ -248,9 +240,9 @@ export default class ApiUtils {
      * @param dir Remote directory
      * @returns Directory entries
      */
-    async getDirectory(dir?: string): Promise<ApiResponse<GetDirectoryResponse>> {
+    async getDirectory(dir?: string) {
         return this.executeRequest(async () => {
-            const { data, headers } = await axios.get<FtpEntry[]>(this.buildUrl("ftp"), {
+            const { data, headers } = await this.dependencies.httpClient.get<FtpEntry[]>(this.buildUrl("ftp"), {
                 params: { dir: this.normalizeDir(dir) }
             });
             return { entries: data, version: String(headers["data-version"] ?? "") };
@@ -264,13 +256,16 @@ export default class ApiUtils {
      * @param request.name File name
      * @returns Thumbnail status
      */
-    async getThumbnailStatus(request: ThumbnailRequest): Promise<ApiResponse<ThumbnailStatus>> {
-        return this.executeRequest(async () => {
+    async getThumbnailStatus(request: ThumbnailRequest) {
+        return this.executeRequest<ThumbnailStatus>(async () => {
             const { dir, name } = request;
-            const { headers, status } = await axios.head(this.buildUrl(`ftp/thumbnail/${encodeURIComponent(name)}`), {
-                params: { dir: this.normalizeDir(dir) },
-                validateStatus: (responseStatus) => [200, 204, 404].includes(responseStatus)
-            });
+            const { headers, status } = await this.dependencies.httpClient.head(
+                this.buildUrl(`ftp/thumbnail/${encodeURIComponent(name)}`),
+                {
+                    params: { dir: this.normalizeDir(dir) },
+                    validateStatus: (responseStatus) => [200, 204, 404].includes(responseStatus)
+                }
+            );
             if (status === 404) {
                 return "PENDING";
             }
@@ -293,7 +288,7 @@ export default class ApiUtils {
      * @param request.name File name
      * @returns Thumbnail response
      */
-    async getThumbnail(request: ThumbnailRequest): Promise<ApiResponse<ThumbnailResponse>> {
+    async getThumbnail(request: ThumbnailRequest) {
         const result = await this.getThumbnailStatus(request);
         if (!result.success) {
             return result;
@@ -301,14 +296,15 @@ export default class ApiUtils {
 
         const { data: status } = result;
         if (status !== "AVAILABLE") {
-            return { success: true, data: { status } };
+            const response: ApiResponse<ThumbnailResponse> = { success: true, data: { status } };
+            return response;
         }
 
-        const accessToken = await this.storage.get<string>(STORAGE_KEYS.accessToken);
+        const accessToken = await this.dependencies.storage.get<string>(STORAGE_KEYS.accessToken);
         const { dir, name } = request;
         const normalizedDir = this.normalizeDir(dir);
         const query = normalizedDir ? `?dir=${encodeURIComponent(normalizedDir)}` : "";
-        return {
+        const response: ApiResponse<ThumbnailResponse> = {
             success: true,
             data: {
                 status: "AVAILABLE",
@@ -316,6 +312,7 @@ export default class ApiUtils {
                 headers: accessToken ? { Authorization: `Bearer ${accessToken}` } : undefined
             }
         };
+        return response;
     }
 
     /**
@@ -325,9 +322,9 @@ export default class ApiUtils {
      * @param request.name Directory name
      * @returns Updated directory entries
      */
-    async createDirectory(request: CreateDirectoryRequest): Promise<ApiResponse<CreateDirectoryResponse>> {
+    async createDirectory(request: CreateDirectoryRequest) {
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.createDirectory(request);
+            const result = await this.dependencies.remoteFileManager.createDirectory(request);
             if (!result.success) {
                 throw result.error;
             }
@@ -344,16 +341,17 @@ export default class ApiUtils {
      * @param request.destination Destination directory
      * @returns Updated origin and destination directories
      */
-    async moveEntries(request: MoveEntriesRequest): Promise<ApiResponse<MoveEntriesResponse>> {
+    async moveEntries(request: MoveEntriesRequest) {
         if (this.normalizeDir(request.dir) === this.normalizeDir(request.destination)) {
-            return {
+            const response: ApiResponse<MoveEntriesResponse> = {
                 success: false,
                 error: { code: "INVALID_DESTINATION", message: "El directorio de origen y destino es el mismo" }
             };
+            return response;
         }
 
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.move(request);
+            const result = await this.dependencies.remoteFileManager.move(request);
             if (!result.success) {
                 throw result.error;
             }
@@ -370,9 +368,9 @@ export default class ApiUtils {
      * @param request.destination Destination directory
      * @returns Updated destination directory
      */
-    async copyEntries(request: CopyEntriesRequest): Promise<ApiResponse<CopyEntriesResponse>> {
+    async copyEntries(request: CopyEntriesRequest) {
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.copy(request);
+            const result = await this.dependencies.remoteFileManager.copy(request);
             if (!result.success) {
                 throw result.error;
             }
@@ -389,9 +387,9 @@ export default class ApiUtils {
      * @param request.newName New name
      * @returns Updated directory entries
      */
-    async renameEntry(request: RenameEntryRequest): Promise<ApiResponse<RenameEntryResponse>> {
+    async renameEntry(request: RenameEntryRequest) {
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.rename(request);
+            const result = await this.dependencies.remoteFileManager.rename(request);
             if (!result.success) {
                 throw result.error;
             }
@@ -407,9 +405,9 @@ export default class ApiUtils {
      * @param request.entries Entries to delete
      * @returns Updated directory
      */
-    async deleteEntries(request: DeleteEntriesRequest): Promise<ApiResponse<DeleteEntriesResponse>> {
+    async deleteEntries(request: DeleteEntriesRequest) {
         return this.executeRequest(async () => {
-            const result = await this.remoteFileManager.delete(request);
+            const result = await this.dependencies.remoteFileManager.delete(request);
             if (!result.success) {
                 throw result.error;
             }
@@ -418,22 +416,43 @@ export default class ApiUtils {
         });
     }
 
+    /**
+     * Updates the access token interceptor for this HTTP client
+     *
+     * @param accessToken Access token or null when clearing the session
+     */
+    setAccessToken(accessToken: string | null) {
+        const { httpClient } = this.dependencies;
+        if (this.authInterceptorId !== null) {
+            httpClient.interceptors.request.eject(this.authInterceptorId);
+            this.authInterceptorId = null;
+        }
+
+        if (accessToken !== null) {
+            this.authInterceptorId = httpClient.interceptors.request.use((config) => {
+                config.headers.Authorization = `Bearer ${accessToken}`;
+                return config;
+            });
+        }
+    }
+
     private buildUrl(entity: string): string {
-        return `${this.apiUrl}/${entity}`;
+        return `${this.dependencies.apiUrl}/${entity}`;
     }
 
     /** Recreates missing sessions and waits for the socket connection */
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {
+        const { httpClient } = this.dependencies;
         const currentSession = this.socketSession;
         const session = currentSession
             ? await this.executeRequest(async () => {
-                  const { data } = await axios.post<SocketSession>(
+                  const { data } = await httpClient.post<SocketSession>(
                       this.buildUrl(`socket-sessions/${currentSession.id}/refresh`)
                   );
                   return data;
               })
             : await this.executeRequest(async () => {
-                  const { data } = await axios.post<SocketSession>(this.buildUrl("socket-sessions"));
+                  const { data } = await httpClient.post<SocketSession>(this.buildUrl("socket-sessions"));
                   return data;
               });
         if (!session.success && this.socketSession && session.error.code === "SOCKET_SESSION_NOT_FOUND") {
@@ -470,7 +489,7 @@ export default class ApiUtils {
         }
 
         const generation = this.socketGeneration;
-        const accessToken = await this.storage.get<string>(STORAGE_KEYS.accessToken);
+        const accessToken = await this.dependencies.storage.get<string>(STORAGE_KEYS.accessToken);
         if (!accessToken) {
             throw new Error("Access token not found");
         }
@@ -538,7 +557,11 @@ export default class ApiUtils {
 
     private handleSocketMessage(data: string): void {
         try {
-            const response = JSON.parse(data) as SocketNotification | ApiError;
+            const response: unknown = JSON.parse(data);
+            if (typeof response !== "object" || response === null) {
+                return;
+            }
+
             if ("code" in response) {
                 this.socketSession = null;
                 this.closeSocket();
@@ -546,15 +569,24 @@ export default class ApiUtils {
                 return;
             }
 
-            if (response.entity !== "ftp" || typeof response.dir !== "string" || typeof response.version !== "string") {
+            if (
+                !("entity" in response) ||
+                response.entity !== "ftp" ||
+                !("dir" in response) ||
+                typeof response.dir !== "string" ||
+                !("version" in response) ||
+                typeof response.version !== "string"
+            ) {
                 return;
             }
 
-            if (this.remoteFileManager.isRemoteDirectoryBusy(response.dir)) {
+            const { dir, version } = response;
+            if (this.dependencies.remoteFileManager.isRemoteDirectoryBusy(dir)) {
                 return;
             }
 
-            this.ftpChangeListeners.forEach((listener) => listener(response));
+            const notification: SocketNotification = { ...response, entity: "ftp", dir, version };
+            this.ftpChangeListeners.forEach((listener) => listener(notification));
         } catch {
             return;
         }
@@ -576,7 +608,7 @@ export default class ApiUtils {
     }
 
     private buildSocketUrl(id: string): string {
-        const url = new URL(this.apiUrl);
+        const url = new URL(this.dependencies.apiUrl);
         const protocol = url.protocol === "https:" ? "wss:" : "ws:";
         return `${protocol}//${url.host}/events/${encodeURIComponent(id)}`;
     }

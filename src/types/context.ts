@@ -9,7 +9,7 @@ import type { ListViewMode } from "./ui";
 import type { SharedFile } from "./sharing";
 import type { SocketNotification } from "./socket-session";
 import type { ThemeColors, ThemeMode } from "../styles/style";
-import type AuthUtils from "../utils/auth-utils";
+import type AuthManager from "../utils/auth/auth-manager";
 import type { Permission } from "../utils/permissions/permission";
 import type { ThumbnailGenerator } from "../utils/thumbnails/thumbnail-generator";
 import type { Sharing } from "../utils/sharing/sharing";
@@ -63,7 +63,7 @@ export interface AppStateContextType {
 /** Shared application operations */
 export interface OperationContextType {
     addFtpChangeListener: (listener: (notification: SocketNotification) => void) => () => void;
-    authUtils: AuthUtils;
+    authManager: AuthManager;
     executeApiRequest: ExecuteApiRequest;
     executeLocalRequest: ExecuteLocalRequest;
     setFtpSocketActive: (active: boolean) => void;

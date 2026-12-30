@@ -51,7 +51,7 @@ export default function Files() {
             const request = directoryRequest.current + 1;
             directoryRequest.current = request;
             try {
-                const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(dir), {
+                const result = await executeApiRequest((apiClient) => apiClient.getDirectory(dir), {
                     isBackground,
                     showError: true
                 });

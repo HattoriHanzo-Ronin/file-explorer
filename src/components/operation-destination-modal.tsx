@@ -171,7 +171,7 @@ export default function OperationDestinationModal(props: DestinationOperationMod
             setIsLoading(true);
             try {
                 if (remoteDestination) {
-                    const result = await executeApiRequest((apiUtils) => apiUtils.getDirectory(targetDir), {
+                    const result = await executeApiRequest((apiClient) => apiClient.getDirectory(targetDir), {
                         isBackground: true,
                         showError: true
                     });
@@ -255,7 +255,7 @@ export default function OperationDestinationModal(props: DestinationOperationMod
 
     async function upload() {
         const result = await executeApiRequest(
-            (apiUtils) => apiUtils.upload({ items: [...modifyLocalFile], remoteDir: dir }),
+            (apiClient) => apiClient.upload({ items: [...modifyLocalFile], remoteDir: dir }),
             { isBackground: true, showError: true }
         );
         if (result.success) {
@@ -266,8 +266,8 @@ export default function OperationDestinationModal(props: DestinationOperationMod
 
     async function download(destination: string) {
         const result = await executeApiRequest(
-            (apiUtils) => {
-                return apiUtils.download({
+            (apiClient) => {
+                return apiClient.download({
                     items: [...modifyFtpFile],
                     remoteDir: ftpSelectionDir,
                     localRoot: root.path,
@@ -289,12 +289,12 @@ export default function OperationDestinationModal(props: DestinationOperationMod
     async function copyMoveRemote(move: boolean) {
         const selectedEntries = modifyFtpFile.map(({ path, type }) => ({ name: path, type }));
         const result = await executeApiRequest<RemoteDirectoryOperationResult | RemoteMoveOperationResult>(
-            (apiUtils) => {
+            (apiClient) => {
                 if (move) {
-                    return apiUtils.moveEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir });
+                    return apiClient.moveEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir });
                 }
 
-                return apiUtils.copyEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir });
+                return apiClient.copyEntries({ dir: ftpSelectionDir, entries: selectedEntries, destination: dir });
             },
             { isBackground: true, showError: true }
         );

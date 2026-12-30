@@ -1,42 +1,31 @@
-import type { ApiResponse } from "../types/api-response";
-import type { AuthUser, LoginRequest, LoginResponse, RefreshTokenRequest } from "../types/auth";
-import { STORAGE_KEYS } from "../constants/storage";
-import axios from "axios";
-import ApiUtils from "./api-utils";
-import type { Storage } from "./storage/storage";
-import UiUtils from "./ui-utils";
-import type { ApiError, ApiValidationErrorDetail } from "../types/api-error";
-
-type SessionRestoreResult = { success: true } | { success: false; error?: ApiError };
-type LoginResult = { success: true } | { success: false; details?: ApiValidationErrorDetail[] };
+import type AuthManager from "../auth-manager";
+import type AuthManagerDependencies from "../../../types/auth/auth-manager";
+import type { ApiResponse } from "../../../types/api-response";
+import type {
+    LoginRequest,
+    LoginResponse,
+    RefreshTokenRequest,
+    LoginResult,
+    SessionRestoreResult
+} from "../../../types/auth";
+import { STORAGE_KEYS } from "../../../constants/storage";
+import UiUtils from "../../ui-utils";
 
 /**
  * Authentication manager
  *
  * @author HattoriHanzo-Ronin
  */
-export default class AuthUtils {
-    private static AUTH_INTERCEPTOR_ID: number | null = null;
+export default class TokenAuthManager implements AuthManager {
     private static SESSION_GENERATION = 0;
-    private setIsAuthenticated: (isAuthenticated: boolean) => void;
-    private setUser: (user: AuthUser | null) => void;
-    private storage: Storage;
-    private apiUtils: ApiUtils;
+    private readonly dependencies: AuthManagerDependencies;
     private restoreSessionRequest: Promise<SessionRestoreResult> | null = null;
     private sessionRevision = 0;
     private sessionActive = false;
     private tokenUpdates: Promise<void> = Promise.resolve();
 
-    constructor(
-        setIsAuthenticated: (isAuthenticated: boolean) => void,
-        setUser: (user: AuthUser | null) => void,
-        apiUtils: ApiUtils,
-        storage: Storage
-    ) {
-        this.setIsAuthenticated = setIsAuthenticated;
-        this.setUser = setUser;
-        this.apiUtils = apiUtils;
-        this.storage = storage;
+    constructor(dependencies: AuthManagerDependencies) {
+        this.dependencies = dependencies;
     }
 
     /**
@@ -45,18 +34,23 @@ export default class AuthUtils {
      * @param credentials Login credentials
      * @returns Login outcome and any field validation errors
      */
-    async login(credentials: LoginRequest): Promise<LoginResult> {
+    async login(credentials: LoginRequest) {
         if (this.restoreSessionRequest) {
             await this.restoreSessionRequest;
         }
 
-        const result = await this.authenticate(() => this.apiUtils.login(credentials));
+        const result = await this.authenticate(() => this.dependencies.apiClient.login(credentials));
         if (!result.success) {
             const { code, details } = result.error;
-            return { success: false, details: code === "VALIDATION_FAILED" ? details : undefined };
+            const outcome: LoginResult = {
+                success: false,
+                details: code === "VALIDATION_FAILED" ? details : undefined
+            };
+            return outcome;
         }
 
-        return { success: true };
+        const outcome: LoginResult = { success: true };
+        return outcome;
     }
 
     /**
@@ -65,7 +59,7 @@ export default class AuthUtils {
      * @param requestRevision Revision used by the failed request
      * @returns Whether the session was restored
      */
-    async restoreSession(requestRevision?: number): Promise<boolean> {
+    async restoreSession(requestRevision?: number) {
         const { success } = await this.restoreSessionResult(requestRevision);
         return success;
     }
@@ -76,9 +70,10 @@ export default class AuthUtils {
      * @param requestRevision Revision used by the failed request
      * @returns Session restoration result
      */
-    async restoreSessionResult(requestRevision?: number): Promise<SessionRestoreResult> {
+    async restoreSessionResult(requestRevision?: number) {
         if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
-            return { success: this.sessionActive };
+            const result: SessionRestoreResult = { success: this.sessionActive };
+            return result;
         }
 
         if (!this.restoreSessionRequest) {
@@ -93,16 +88,17 @@ export default class AuthUtils {
     /**
      * Closes the current authentication session
      */
-    async logout(): Promise<void> {
-        const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
+    async logout() {
+        const { storage, apiClient } = this.dependencies;
+        const refreshToken = await storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
         if (!refreshToken) {
             this.clearSession();
             await this.clearStoredTokens();
             return;
         }
 
-        await this.apiUtils.closeSocketSession();
-        const result = await this.apiUtils.logout(refreshToken);
+        await apiClient.closeSocketSession();
+        const result = await apiClient.logout(refreshToken);
         if (result.success) {
             this.clearSession();
             await this.clearStoredTokens();
@@ -120,12 +116,14 @@ export default class AuthUtils {
         UiUtils.showMessage(result.error);
     }
 
-    get revision(): number {
+    /** Returns the current authentication revision */
+    getRevision() {
         return this.sessionRevision;
     }
 
     private async restoreCurrentSession(requestRevision = this.sessionRevision): Promise<SessionRestoreResult> {
-        const refreshToken = await this.storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
+        const { storage, apiClient } = this.dependencies;
+        const refreshToken = await storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
         if (requestRevision !== this.sessionRevision) {
             return { success: this.sessionActive };
         }
@@ -135,7 +133,7 @@ export default class AuthUtils {
             return { success: false };
         }
 
-        const result = await this.authenticate(() => this.apiUtils.refreshToken(refreshToken));
+        const result = await this.authenticate(() => apiClient.refreshToken(refreshToken));
         return result.success ? { success: true } : result;
     }
 
@@ -148,10 +146,11 @@ export default class AuthUtils {
     private async authenticate(
         request: () => Promise<ApiResponse<LoginResponse>>
     ): Promise<ApiResponse<LoginResponse>> {
+        const { storage, apiClient, setUser, setIsAuthenticated } = this.dependencies;
         const { accessToken: storageKeysAccessToken, refreshToken: storageKeysRefreshToken } = STORAGE_KEYS;
-        const generation = AuthUtils.SESSION_GENERATION;
+        const generation = TokenAuthManager.SESSION_GENERATION;
         const result = await request();
-        if (generation !== AuthUtils.SESSION_GENERATION) {
+        if (generation !== TokenAuthManager.SESSION_GENERATION) {
             return { success: false, error: { code: "SESSION_INVALIDATED", message: "" } };
         }
 
@@ -159,31 +158,24 @@ export default class AuthUtils {
         if (success) {
             const { user, refreshToken, accessToken } = result.data;
             await this.updateStoredTokens(() => {
-                if (generation !== AuthUtils.SESSION_GENERATION) {
+                if (generation !== TokenAuthManager.SESSION_GENERATION) {
                     return [];
                 }
 
                 return [
-                    this.storage.set<string>({ key: storageKeysAccessToken, payload: accessToken }),
-                    this.storage.set<RefreshTokenRequest>({ key: storageKeysRefreshToken, payload: { refreshToken } })
+                    storage.set<string>({ key: storageKeysAccessToken, payload: accessToken }),
+                    storage.set<RefreshTokenRequest>({ key: storageKeysRefreshToken, payload: { refreshToken } })
                 ];
             });
-            if (generation !== AuthUtils.SESSION_GENERATION) {
+            if (generation !== TokenAuthManager.SESSION_GENERATION) {
                 return { success: false, error: { code: "SESSION_INVALIDATED", message: "" } };
             }
 
-            if (AuthUtils.AUTH_INTERCEPTOR_ID !== null) {
-                axios.interceptors.request.eject(AuthUtils.AUTH_INTERCEPTOR_ID);
-            }
-
-            AuthUtils.AUTH_INTERCEPTOR_ID = axios.interceptors.request.use((config) => {
-                config.headers.Authorization = `Bearer ${accessToken}`;
-                return config;
-            });
-            this.setUser(user);
+            apiClient.setAccessToken(accessToken);
+            setUser(user);
             this.sessionRevision++;
             this.sessionActive = true;
-            this.setIsAuthenticated(true);
+            setIsAuthenticated(true);
         }
 
         if (!success) {
@@ -204,8 +196,9 @@ export default class AuthUtils {
     }
 
     private async clearStoredTokens(): Promise<void> {
+        const { storage } = this.dependencies;
         const { accessToken, refreshToken } = STORAGE_KEYS;
-        await this.updateStoredTokens(() => [this.storage.delete(accessToken), this.storage.delete(refreshToken)]);
+        await this.updateStoredTokens(() => [storage.delete(accessToken), storage.delete(refreshToken)]);
     }
 
     private updateStoredTokens(update: () => Promise<void>[]): Promise<void> {
@@ -222,16 +215,14 @@ export default class AuthUtils {
     }
 
     private clearSession(): void {
-        AuthUtils.SESSION_GENERATION++;
+        const { apiClient, setUser, setIsAuthenticated } = this.dependencies;
+        TokenAuthManager.SESSION_GENERATION++;
         this.sessionRevision++;
         this.sessionActive = false;
-        this.apiUtils.clearSocketSession();
-        if (AuthUtils.AUTH_INTERCEPTOR_ID !== null) {
-            axios.interceptors.request.eject(AuthUtils.AUTH_INTERCEPTOR_ID);
-            AuthUtils.AUTH_INTERCEPTOR_ID = null;
-        }
+        apiClient.clearSocketSession();
+        apiClient.setAccessToken(null);
 
-        this.setUser(null);
-        this.setIsAuthenticated(false);
+        setUser(null);
+        setIsAuthenticated(false);
     }
 }
