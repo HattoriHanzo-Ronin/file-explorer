@@ -10,7 +10,6 @@ import type { SharedFile } from "./sharing";
 import type { SocketNotification } from "./socket-session";
 import type { ThemeColors, ThemeMode } from "../styles/style";
 import type AuthUtils from "../utils/auth-utils";
-import type LoadingUtils from "../utils/loading-utils";
 import type { Permission } from "../utils/permissions/permission";
 import type { ThumbnailGenerator } from "../utils/thumbnails/thumbnail-generator";
 import type { Sharing } from "../utils/sharing/sharing";
@@ -67,7 +66,6 @@ export interface OperationContextType {
     authUtils: AuthUtils;
     executeApiRequest: ExecuteApiRequest;
     executeLocalRequest: ExecuteLocalRequest;
-    loadingUtils: LoadingUtils;
     setFtpSocketActive: (active: boolean) => void;
     sharing: Sharing;
     thumbnailGenerator: ThumbnailGenerator;

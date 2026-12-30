@@ -14,7 +14,7 @@ import ApiUtils from "../utils/api-utils";
 import AuthUtils from "../utils/auth-utils";
 import NativeLocalFileOperation from "../utils/files/impl/native-local-file-operation";
 import NativeRemoteFileOperation from "../utils/files/impl/native-remote-file-operation";
-import LoadingUtils from "../utils/loading-utils";
+import LoadingManager from "../ui/loading-manager";
 import LocalFileManager from "../utils/operations/local-file-manager";
 import RemoteFileManager from "../utils/operations/remote-file-manager";
 import KeychainStorage from "../utils/storage/impl/keychain-storage";
@@ -84,7 +84,7 @@ export default function OperationProvider(props: PropsWithChildren) {
     );
     const [apiUtils] = useState<ApiUtils>(() => new ApiUtils(remoteFileManager, storage, API_URL));
     const [authUtils] = useState<AuthUtils>(() => new AuthUtils(setIsAuthenticated, setUser, apiUtils, storage));
-    const [loadingUtils] = useState<LoadingUtils>(() => new LoadingUtils(setIsLoading));
+    const [loadingManager] = useState<LoadingManager>(() => new LoadingManager(setIsLoading));
     const addFtpChangeListener = useCallback(
         (listener: (notification: SocketNotification) => void): (() => void) => apiUtils.addFtpChangeListener(listener),
         [apiUtils]
@@ -97,7 +97,7 @@ export default function OperationProvider(props: PropsWithChildren) {
         ): Promise<ApiResponse<T>> {
             const { isBackground = false, showError = !isBackground } = options;
             const executeRequest = () => request(apiUtils);
-            const runRequest = isBackground ? executeRequest : () => loadingUtils.run(executeRequest);
+            const runRequest = isBackground ? executeRequest : () => loadingManager.run(executeRequest);
             const revision = authUtils.revision;
             let result = await runRequest();
             if (!result.success && result.error.code === "INVALID_TOKEN") {
@@ -117,7 +117,7 @@ export default function OperationProvider(props: PropsWithChildren) {
 
             return result;
         },
-        [apiUtils, authUtils, loadingUtils]
+        [apiUtils, authUtils, loadingManager]
     );
 
     const executeLocalRequest = useCallback(
@@ -134,9 +134,9 @@ export default function OperationProvider(props: PropsWithChildren) {
 
                 return result;
             };
-            return isBackground ? executeRequest() : loadingUtils.run(executeRequest);
+            return isBackground ? executeRequest() : loadingManager.run(executeRequest);
         },
-        [loadingUtils, localFileManager]
+        [loadingManager, localFileManager]
     );
 
     const contextValues: OperationContextType = {
@@ -144,7 +144,6 @@ export default function OperationProvider(props: PropsWithChildren) {
         authUtils,
         executeApiRequest,
         executeLocalRequest,
-        loadingUtils,
         setFtpSocketActive,
         sharing,
         thumbnailGenerator
