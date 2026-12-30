@@ -4,7 +4,7 @@ import { AppState } from "react-native";
 import type { AppStateStatus } from "react-native";
 import OperationProvider, { useOperationContext } from "../../src/components/operation-provider";
 import { useAppStateContext } from "../../src/components/app-context-provider";
-import ApiUtils from "../../src/utils/api-utils";
+import AxiosApiClient from "../../src/utils/api/impl/axios-api-client";
 import NativeLocalFileOperation from "../../src/utils/files/impl/native-local-file-operation";
 import DatabaseStorage from "../../src/utils/storage/impl/database-storage";
 
@@ -35,8 +35,8 @@ const CONTEXT = {
 jest.mock("../../src/components/app-context-provider", () => ({ useAppStateContext: jest.fn() }));
 jest.mock("../../src/components/dialog", () => () => null);
 jest.mock("../../src/constants/api", () => ({ __esModule: true, default: "https://api.example.test" }));
-jest.mock("../../src/utils/api-utils");
-jest.mock("../../src/utils/auth-utils");
+jest.mock("../../src/utils/api/impl/axios-api-client");
+jest.mock("../../src/utils/auth/impl/token-auth-manager");
 jest.mock("../../src/utils/files/impl/native-local-file-operation");
 jest.mock("../../src/utils/files/impl/native-remote-file-operation");
 jest.mock("../../src/utils/operations/local-file-manager");
@@ -77,7 +77,7 @@ describe("OperationProvider socket lifecycle", () => {
             return { remove: () => listeners.delete(listener) };
         });
         jest.mocked(useAppStateContext).mockReturnValue(CONTEXT as never);
-        jest.mocked(ApiUtils).mockImplementation(() => api as never);
+        jest.mocked(AxiosApiClient).mockImplementation(() => api as never);
         jest.mocked(DatabaseStorage).mockImplementation(() => {
             return { get: async () => null, set: jest.fn() } as never;
         });
