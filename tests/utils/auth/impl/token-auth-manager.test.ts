@@ -1,21 +1,21 @@
-import axios from "axios";
-import type { AuthUser, LoginResponse, RefreshTokenRequest } from "../../src/types/auth";
-import AuthUtils from "../../src/utils/auth-utils";
-import UiUtils from "../../src/utils/ui-utils";
-import { STORAGE_KEYS } from "../../src/constants/storage";
+import type { AuthUser, LoginResponse, RefreshTokenRequest } from "../../../../src/types/auth";
+import TokenAuthManager from "../../../../src/utils/auth/impl/token-auth-manager";
+import UiUtils from "../../../../src/utils/ui-utils";
+import { STORAGE_KEYS } from "../../../../src/constants/storage";
 
 const USER: AuthUser = { id: "user-1", username: "ronin", roles: ["FTP"] };
 const RESPONSE: LoginResponse = { user: USER, accessToken: "access", refreshToken: "refresh" };
 
-function createAuthUtils() {
+function createAuthManager() {
     const setIsAuthenticated = jest.fn();
     const setUser = jest.fn();
-    const apiUtils = {
+    const apiClient = {
         login: jest.fn(),
         refreshToken: jest.fn(),
         logout: jest.fn(),
         closeSocketSession: jest.fn(),
-        clearSocketSession: jest.fn()
+        clearSocketSession: jest.fn(),
+        setAccessToken: jest.fn()
     };
     const storage = {
         get: jest.fn(),
@@ -23,19 +23,17 @@ function createAuthUtils() {
         delete: jest.fn().mockResolvedValue(undefined)
     };
     return {
-        apiUtils,
-        authUtils: new AuthUtils(setIsAuthenticated, setUser, apiUtils as never, storage),
+        apiClient,
+        authManager: new TokenAuthManager({ setIsAuthenticated, setUser, apiClient: apiClient as never, storage }),
         setIsAuthenticated,
         setUser,
         storage
     };
 }
 
-describe("AuthUtils", () => {
+describe("TokenAuthManager", () => {
     beforeEach(() => {
         jest.clearAllMocks();
-        jest.spyOn(axios.interceptors.request, "use").mockReturnValue(1);
-        jest.spyOn(axios.interceptors.request, "eject").mockImplementation();
         jest.spyOn(UiUtils, "showMessage").mockImplementation();
     });
 
@@ -44,26 +42,27 @@ describe("AuthUtils", () => {
     });
 
     it("persists tokens and authenticates after a successful login", async () => {
-        const { apiUtils, authUtils, setIsAuthenticated, setUser, storage } = createAuthUtils();
-        apiUtils.login.mockResolvedValue({ success: true, data: RESPONSE });
-        await expect(authUtils.login({ username: "ronin", password: "secret" })).resolves.toEqual({ success: true });
+        const { apiClient, authManager, setIsAuthenticated, setUser, storage } = createAuthManager();
+        apiClient.login.mockResolvedValue({ success: true, data: RESPONSE });
+        await expect(authManager.login({ username: "ronin", password: "secret" })).resolves.toEqual({ success: true });
         expect(storage.set).toHaveBeenCalledWith({ key: STORAGE_KEYS.accessToken, payload: "access" });
         expect(storage.set).toHaveBeenCalledWith({
             key: STORAGE_KEYS.refreshToken,
             payload: { refreshToken: "refresh" }
         });
+        expect(apiClient.setAccessToken).toHaveBeenCalledWith("access");
         expect(setUser).toHaveBeenCalledWith(USER);
         expect(setIsAuthenticated).toHaveBeenCalledWith(true);
     });
 
     it("returns validation details without showing a message", async () => {
-        const { apiUtils, authUtils } = createAuthUtils();
+        const { apiClient, authManager } = createAuthManager();
         const details = [{ field: "username", message: "Obligatorio" }];
-        apiUtils.login.mockResolvedValue({
+        apiClient.login.mockResolvedValue({
             success: false,
             error: { code: "VALIDATION_FAILED", message: "", details }
         });
-        await expect(authUtils.login({ username: "ronin", password: "secret" })).resolves.toEqual({
+        await expect(authManager.login({ username: "ronin", password: "secret" })).resolves.toEqual({
             success: false,
             details
         });
@@ -71,76 +70,77 @@ describe("AuthUtils", () => {
     });
 
     it("forwards credentials to the API", async () => {
-        const { apiUtils, authUtils } = createAuthUtils();
+        const { apiClient, authManager } = createAuthManager();
         const credentials = { username: " ", password: "" };
-        apiUtils.login.mockResolvedValue({
+        apiClient.login.mockResolvedValue({
             success: false,
             error: { code: "VALIDATION_FAILED", message: "", details: [] }
         });
-        await expect(authUtils.login(credentials)).resolves.toEqual({ success: false, details: [] });
-        expect(apiUtils.login).toHaveBeenCalledWith(credentials);
+        await expect(authManager.login(credentials)).resolves.toEqual({ success: false, details: [] });
+        expect(apiClient.login).toHaveBeenCalledWith(credentials);
     });
 
     it("clears a missing persisted session", async () => {
-        const { apiUtils, authUtils, setIsAuthenticated, setUser, storage } = createAuthUtils();
+        const { apiClient, authManager, setIsAuthenticated, setUser, storage } = createAuthManager();
         storage.get.mockResolvedValue(null);
-        await expect(authUtils.restoreSession()).resolves.toBe(false);
-        expect(apiUtils.refreshToken).not.toHaveBeenCalled();
+        await expect(authManager.restoreSession()).resolves.toBe(false);
+        expect(apiClient.refreshToken).not.toHaveBeenCalled();
+        expect(apiClient.setAccessToken).toHaveBeenCalledWith(null);
         expect(storage.delete).not.toHaveBeenCalled();
         expect(setUser).toHaveBeenCalledWith(null);
         expect(setIsAuthenticated).toHaveBeenCalledWith(false);
     });
 
     it("restores a persisted refresh token", async () => {
-        const { apiUtils, authUtils, storage } = createAuthUtils();
+        const { apiClient, authManager, storage } = createAuthManager();
         const refreshToken: RefreshTokenRequest = { refreshToken: "stored" };
         storage.get.mockResolvedValue(refreshToken);
-        apiUtils.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
-        await expect(authUtils.restoreSession()).resolves.toBe(true);
-        expect(apiUtils.refreshToken).toHaveBeenCalledWith(refreshToken);
+        apiClient.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
+        await expect(authManager.restoreSession()).resolves.toBe(true);
+        expect(apiClient.refreshToken).toHaveBeenCalledWith(refreshToken);
     });
 
     it("shares one refresh between concurrent session restorations", async () => {
-        const { apiUtils, authUtils, storage } = createAuthUtils();
+        const { apiClient, authManager, storage } = createAuthManager();
         storage.get.mockResolvedValue({ refreshToken: "stored" });
         let finishRefresh!: (result: { success: true; data: LoginResponse }) => void;
-        apiUtils.refreshToken.mockReturnValue(
+        apiClient.refreshToken.mockReturnValue(
             new Promise((resolve) => {
                 finishRefresh = resolve;
             })
         );
-        const first = authUtils.restoreSession();
-        const second = authUtils.restoreSession();
+        const first = authManager.restoreSession();
+        const second = authManager.restoreSession();
         await Promise.resolve();
-        expect(apiUtils.refreshToken).toHaveBeenCalledTimes(1);
+        expect(apiClient.refreshToken).toHaveBeenCalledTimes(1);
         finishRefresh({ success: true, data: RESPONSE });
         await expect(Promise.all([first, second])).resolves.toEqual([true, true]);
         expect(storage.delete).not.toHaveBeenCalled();
     });
 
     it("does not refresh again for an error from before a successful refresh", async () => {
-        const { apiUtils, authUtils, storage } = createAuthUtils();
+        const { apiClient, authManager, storage } = createAuthManager();
         storage.get.mockResolvedValue({ refreshToken: "stored" });
-        apiUtils.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
-        const revision = authUtils.revision;
-        await expect(authUtils.restoreSession(revision)).resolves.toBe(true);
-        await expect(authUtils.restoreSession(revision)).resolves.toBe(true);
-        expect(apiUtils.refreshToken).toHaveBeenCalledTimes(1);
+        apiClient.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
+        const revision = authManager.getRevision();
+        await expect(authManager.restoreSession(revision)).resolves.toBe(true);
+        await expect(authManager.restoreSession(revision)).resolves.toBe(true);
+        expect(apiClient.refreshToken).toHaveBeenCalledTimes(1);
     });
 
     it("finishes an automatic refresh before submitting a manual login", async () => {
-        const { apiUtils, authUtils, storage } = createAuthUtils();
+        const { apiClient, authManager, storage } = createAuthManager();
         const credentials = { username: "ronin", password: "secret" };
         storage.get.mockResolvedValue({ refreshToken: "stored" });
-        apiUtils.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
-        apiUtils.login.mockResolvedValue({ success: true, data: { ...RESPONSE, accessToken: "manual" } });
+        apiClient.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
+        apiClient.login.mockResolvedValue({ success: true, data: { ...RESPONSE, accessToken: "manual" } });
 
-        const refresh = authUtils.restoreSession();
-        const login = authUtils.login(credentials);
-        expect(apiUtils.login).not.toHaveBeenCalled();
+        const refresh = authManager.restoreSession();
+        const login = authManager.login(credentials);
+        expect(apiClient.login).not.toHaveBeenCalled();
         await Promise.all([refresh, login]);
 
-        expect(apiUtils.login).toHaveBeenCalledWith(credentials);
+        expect(apiClient.login).toHaveBeenCalledWith(credentials);
         expect(storage.set.mock.calls.filter(([{ key }]) => key === STORAGE_KEYS.accessToken)).toEqual([
             [{ key: STORAGE_KEYS.accessToken, payload: "access" }],
             [{ key: STORAGE_KEYS.accessToken, payload: "manual" }]
@@ -148,36 +148,36 @@ describe("AuthUtils", () => {
     });
 
     it("preserves a shared refresh connection error without clearing the session", async () => {
-        const { apiUtils, authUtils, setIsAuthenticated, storage } = createAuthUtils();
-        apiUtils.login.mockResolvedValue({ success: true, data: RESPONSE });
-        await authUtils.login({ username: "ronin", password: "secret" });
+        const { apiClient, authManager, setIsAuthenticated, storage } = createAuthManager();
+        apiClient.login.mockResolvedValue({ success: true, data: RESPONSE });
+        await authManager.login({ username: "ronin", password: "secret" });
         storage.get.mockResolvedValue({ refreshToken: "stored" });
         const error = { code: "NETWORK_ERROR", message: "No se pudo conectar con el servidor" };
-        apiUtils.refreshToken.mockResolvedValue({ success: false, error });
+        apiClient.refreshToken.mockResolvedValue({ success: false, error });
 
-        const revision = authUtils.revision;
+        const revision = authManager.getRevision();
         const results = await Promise.all([
-            authUtils.restoreSession(),
-            authUtils.restoreSessionResult(revision),
-            authUtils.restoreSessionResult(revision)
+            authManager.restoreSession(),
+            authManager.restoreSessionResult(revision),
+            authManager.restoreSessionResult(revision)
         ]);
 
         expect(results).toEqual([false, { success: false, error }, { success: false, error }]);
-        expect(apiUtils.refreshToken).toHaveBeenCalledTimes(1);
+        expect(apiClient.refreshToken).toHaveBeenCalledTimes(1);
         expect(UiUtils.showMessage).toHaveBeenCalledTimes(1);
         expect(UiUtils.showMessage).toHaveBeenCalledWith(error);
         expect(storage.delete).not.toHaveBeenCalled();
         expect(setIsAuthenticated).not.toHaveBeenCalledWith(false);
-        expect(authUtils.revision).toBe(revision);
+        expect(authManager.getRevision()).toBe(revision);
     });
 
     it("clears a rejected refresh token without showing an invalid token message", async () => {
-        const { apiUtils, authUtils, setIsAuthenticated, storage } = createAuthUtils();
+        const { apiClient, authManager, setIsAuthenticated, storage } = createAuthManager();
         const error = { code: "INVALID_TOKEN", message: "Token inválido" };
         storage.get.mockResolvedValue({ refreshToken: "stored" });
-        apiUtils.refreshToken.mockResolvedValue({ success: false, error });
+        apiClient.refreshToken.mockResolvedValue({ success: false, error });
 
-        await expect(authUtils.restoreSessionResult()).resolves.toEqual({ success: false, error });
+        await expect(authManager.restoreSessionResult()).resolves.toEqual({ success: false, error });
         expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.accessToken);
         expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
         expect(setIsAuthenticated).toHaveBeenCalledWith(false);
@@ -185,10 +185,10 @@ describe("AuthUtils", () => {
     });
 
     it("removes both local tokens when logout overlaps a refresh already writing them", async () => {
-        const { apiUtils, authUtils, setIsAuthenticated, storage } = createAuthUtils();
+        const { apiClient, authManager, setIsAuthenticated, storage } = createAuthManager();
         storage.get.mockResolvedValue({ refreshToken: "stored" });
-        apiUtils.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
-        apiUtils.logout.mockResolvedValue({ success: true, data: undefined });
+        apiClient.refreshToken.mockResolvedValue({ success: true, data: RESPONSE });
+        apiClient.logout.mockResolvedValue({ success: true, data: undefined });
         let finishWrite!: () => void;
         const pendingWrite = new Promise<void>((resolve) => {
             finishWrite = resolve;
@@ -205,9 +205,9 @@ describe("AuthUtils", () => {
         const sessionCleared = new Promise<boolean>((resolve) => {
             setIsAuthenticated.mockImplementationOnce(resolve);
         });
-        const refresh = authUtils.restoreSession();
+        const refresh = authManager.restoreSession();
         await writeStarted;
-        const logout = authUtils.logout();
+        const logout = authManager.logout();
 
         await expect(sessionCleared).resolves.toBe(false);
         expect(storage.delete).not.toHaveBeenCalled();
@@ -218,23 +218,45 @@ describe("AuthUtils", () => {
         expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.accessToken);
         expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
         expect(setIsAuthenticated).not.toHaveBeenCalledWith(true);
+        expect(apiClient.setAccessToken).toHaveBeenLastCalledWith(null);
+        expect(apiClient.setAccessToken).not.toHaveBeenCalledWith("access");
     });
 
     it("refreshes an expired access token before retrying logout", async () => {
-        const { apiUtils, authUtils, storage } = createAuthUtils();
+        const { apiClient, authManager, storage } = createAuthManager();
         const refreshToken = { refreshToken: "stored" };
         storage.get
             .mockResolvedValueOnce(refreshToken)
             .mockResolvedValueOnce(refreshToken)
             .mockResolvedValueOnce({ refreshToken: "renewed" });
-        apiUtils.logout
+        apiClient.logout
             .mockResolvedValueOnce({ success: false, error: { code: "INVALID_TOKEN", message: "Caducado" } })
             .mockResolvedValueOnce({ success: true, data: undefined });
-        apiUtils.refreshToken.mockResolvedValue({ success: true, data: { ...RESPONSE, refreshToken: "renewed" } });
-        await authUtils.logout();
-        expect(apiUtils.refreshToken).toHaveBeenCalledWith(refreshToken);
-        expect(apiUtils.logout).toHaveBeenNthCalledWith(2, { refreshToken: "renewed" });
+        apiClient.refreshToken.mockResolvedValue({ success: true, data: { ...RESPONSE, refreshToken: "renewed" } });
+        await authManager.logout();
+        expect(apiClient.refreshToken).toHaveBeenCalledWith(refreshToken);
+        expect(apiClient.logout).toHaveBeenNthCalledWith(2, { refreshToken: "renewed" });
         expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.accessToken);
         expect(storage.delete).toHaveBeenCalledWith(STORAGE_KEYS.refreshToken);
+    });
+
+    it("does not refresh again when logout rejects the renewed access token", async () => {
+        const { apiClient, authManager, storage } = createAuthManager();
+        const refreshToken = { refreshToken: "stored" };
+        storage.get
+            .mockResolvedValueOnce(refreshToken)
+            .mockResolvedValueOnce(refreshToken)
+            .mockResolvedValue({ refreshToken: "renewed" });
+        const expired = { success: false, error: { code: "INVALID_TOKEN", message: "Caducado" } };
+        apiClient.logout
+            .mockResolvedValueOnce(expired)
+            .mockResolvedValueOnce(expired)
+            .mockResolvedValue({ success: true, data: undefined });
+        apiClient.refreshToken.mockResolvedValue({ success: true, data: { ...RESPONSE, refreshToken: "renewed" } });
+        await authManager.logout();
+        expect(apiClient.logout).toHaveBeenCalledTimes(2);
+        expect(apiClient.refreshToken).toHaveBeenCalledTimes(1);
+        expect(apiClient.logout).toHaveBeenNthCalledWith(2, { refreshToken: "renewed" });
+        expect(UiUtils.showMessage).not.toHaveBeenCalled();
     });
 });

@@ -26,7 +26,7 @@ test("cleans up only the files belonging to the cancelled share", async () => {
     };
     jest.mocked(useAppContext).mockReturnValue(context as never);
     jest.mocked(useOperationContext).mockReturnValue({
-        authUtils: {},
+        authManager: {},
         sharing: {
             addErrorListener: () => jest.fn(),
             addReceivedFilesListener: () => jest.fn(),
@@ -56,7 +56,7 @@ test("updates the selection when shared files finish preparing", async () => {
     };
     jest.mocked(useAppContext).mockReturnValue(context as never);
     jest.mocked(useOperationContext).mockReturnValue({
-        authUtils: {},
+        authManager: {},
         sharing: {
             addErrorListener: () => jest.fn(),
             addReceivedFilesListener: () => jest.fn(),
@@ -85,7 +85,7 @@ test("removes all files reported as failed from the pending selection", async ()
         sharedFiles: [first, second]
     } as never);
     jest.mocked(useOperationContext).mockReturnValue({
-        authUtils: {},
+        authManager: {},
         sharing: { addErrorListener: () => jest.fn(), addReceivedFilesListener, getReceivedFiles: async () => [] }
     } as never);
 
@@ -113,7 +113,7 @@ test("requests login only once while received files are preparing", async () => 
     const requireLogin = jest.fn();
     jest.mocked(useAppContext).mockReturnValue(context as never);
     jest.mocked(useOperationContext).mockReturnValue({
-        authUtils: { restoreSession },
+        authManager: { restoreSession },
         sharing: {
             addErrorListener: () => jest.fn(),
             addReceivedFilesListener: () => jest.fn(),
