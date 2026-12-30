@@ -3,9 +3,9 @@
  *
  * @author HattoriHanzo-Ronin
  */
-export default class LoadingUtils {
+export default class LoadingManager {
     private activeOperations = 0;
-    private setIsLoading: (isLoading: boolean) => void;
+    private readonly setIsLoading: (isLoading: boolean) => void;
 
     constructor(setIsLoading: (isLoading: boolean) => void) {
         this.setIsLoading = setIsLoading;
