@@ -19,7 +19,7 @@
 * Maintain the project's compact style; keep code inline when it fits on one line and remains readable
 * When an arrow function spans more than one line, use a block body with braces; use an explicit return when it must return a value
 * Do not write inline `if` statements; always use a block with braces
-* Allow simple `if/else` statements when they clearly express two paths; avoid `else if` chains, nested trees, and complex flow. Prefer early returns, independent conditions, or `continue`; use `switch` when it represents several discrete cases more clearly
+* Allow simple `if/else` statements when they clearly express two paths, and shallow nesting when it keeps the code clear; avoid `else if` chains and deeply nested `if` trees. Prefer early returns, independent conditions, or `continue` when they simplify the code; do not flatten conditions at the cost of readability or added complexity. Use `switch` when it represents several discrete cases more clearly
 * If more code continues in the same block after an `if` block, add a blank line
 * Declare each variable with its own `const` or `let`; do not group multiple declarations in one statement
 * Name constants and static class properties in uppercase with words separated by underscores, including reusable regular expressions
@@ -44,7 +44,8 @@
 * Preserve intentional `value == null` and `value != null` comparisons when they deliberately match both `null` and `undefined`; do not replace them solely to satisfy `eqeqeq`
 * Preserve typed arrays and structures in mappings when other components need to filter them; convert them to text only in the final presentation layer
 * Keep static styles in `src/styles`; only leave dynamically computed values in components
-* Place components reused across screens or containing substantial logic in `src/components`; keep small components with specific functionality in their existing file, and use minimal route adapters only when the router requires them
+* Keep route screens in `src/app`. A screen may own its state, effects, validation, service calls, and screen-specific subcomponents.
+* Place subcomponents reused across screens or with a distinct responsibility and substantial logic in `src/components`. Keep small screen-specific subcomponents in their existing route file. Use a minimal route adapter only when the router requires one.
 * Inject instantiable dependencies that share state or configuration, such as API clients, storage, and authentication managers
 * When an abstraction has a dedicated folder, place its implementations in `impl`
 * Name implementations for their concrete responsibility; do not apply an `Impl` suffix by default. Reserve the `Utils` suffix for pure utility classes
@@ -70,18 +71,20 @@
 * Model actual control flow with precise types and narrowing whenever possible; when an error class is available, check it with `instanceof` before accessing its properties
 * Use assertions and non-null assertions only when a verified flow or contract guarantees the value and TypeScript cannot express it; never use them to replace validation or invent a guarantee
 * Public methods that implement an interface or abstract contract omit an explicit return type when the contract already defines it; private methods and methods without a contract must declare it explicitly
-* Interfaces define public contracts: they do not contain `private` or `protected` members, and their properties must be `readonly` when consumers should only read them
+* Interfaces define public contracts and must not contain `private` or `protected` members
+* Interfaces that describe class behavior expose methods only, not instance properties or native `get`/`set` accessor signatures. Expose read access through explicit methods such as `getRevision(): number`; declare `setX(...)` methods only when modification is part of the contract
+* Interfaces for data, DTOs, component props, or dependencies may declare properties; mark them `readonly` when consumers should only read them
 * Do not bind an interface or its public data types to an implementation-specific package or technology; use a generic parameter when the implementation determines the type
-* Plain objects, interfaces, types, and configuration may expose properties directly; preserve the names and types of the public contract
+* Plain objects, data interfaces, types, and configuration may expose properties directly; preserve the names and types of the public contract
 
 ## Encapsulation and property access
 
 * Declare internal class state as `private` by default; use `protected` only when a child class needs to extend it
 * Omit `public`, explicitly declare `private` and `protected` where appropriate, and use ECMAScript `#` fields only when runtime privacy is also required
 * Avoid exposing internal state through public fields and keep its control in the responsible class
-* Expose encapsulated properties through getters only when needed, and create setters only when external modification is allowed
-* Prefer TypeScript native `get` and `set` accessors for simple access; use specific methods when a change represents a business operation or has side effects
-* Do not mechanically create getters and setters; read-only properties must not have a setter
+* Expose encapsulated state only when needed, and allow external modification only when it is part of the public contract
+* Use explicit `getX()` and `setX(...)` methods when implementing a behavior interface. Outside those contracts, prefer TypeScript native `get` and `set` accessors for simple access; use specific methods when a change represents a business operation or has side effects
+* Do not mechanically create accessors or getter/setter methods; read-only properties must not have a setter or write method
 * DTOs defined as classes must follow these same rules without changing their contract, mutability, or serialization; use an appropriate serialization mechanism when necessary
 * Do not replace public contracts with getters or setters only for aesthetics; review syntax, enumerability, mutability, and runtime compatibility
 * Child classes must use existing getters, setters, or methods when they provide controlled access; use `protected` only when inheritance justifies it
