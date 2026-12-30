@@ -14,7 +14,7 @@ export default function SharedFilesReceiver(props: SharedFilesReceiverProps) {
     const { onRequireLogin } = props;
     const { isAuthenticated, modifyLocalFile, setModifyLocalFile, setSharedFiles, sharedFiles, sharedLoginRequested } =
         useAppContext();
-    const { authUtils, sharing } = useOperationContext();
+    const { authManager, sharing } = useOperationContext();
     const [visible, setVisible] = useState<boolean>(false);
     const discardedIds = useRef<Set<string>>(new Set());
     const isPreparing = sharedFiles.some(({ status }) => status === "PREPARING");
@@ -92,13 +92,13 @@ export default function SharedFilesReceiver(props: SharedFilesReceiverProps) {
         }
 
         sharedLoginRequested.current = true;
-        void authUtils.restoreSession().then((restored) => {
+        void authManager.restoreSession().then((restored) => {
             if (!restored) {
                 UiUtils.showNotice(UPLOAD_LOGIN_REQUIRED_MESSAGE);
                 onRequireLogin();
             }
         });
-    }, [authUtils, isAuthenticated, onRequireLogin, setModifyLocalFile, sharedFiles, sharedLoginRequested, visible]);
+    }, [authManager, isAuthenticated, onRequireLogin, setModifyLocalFile, sharedFiles, sharedLoginRequested, visible]);
 
     useEffect(() => {
         if (!visible || !isAuthenticated) {

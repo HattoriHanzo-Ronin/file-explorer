@@ -17,7 +17,7 @@ function getValidationMessage(details: ApiValidationErrorDetail[] | undefined, f
 
 export default function Login() {
     const { isAuthenticated } = useAppContext();
-    const { authUtils } = useOperationContext();
+    const { authManager } = useOperationContext();
     const { mode, theme } = useTheme();
     const common = COMMON_STYLES[mode];
     const login = LOGIN_STYLES[mode];
@@ -33,10 +33,10 @@ export default function Login() {
     const submitting = useRef<boolean>(false);
     const restoreSession = useCallback(async () => {
         setCanRetrySession(false);
-        const result = await authUtils.restoreSessionResult();
+        const result = await authManager.restoreSessionResult();
         setCanOpenFiles(result.success);
         setCanRetrySession(!result.success && result.error?.code === "NETWORK_ERROR");
-    }, [authUtils]);
+    }, [authManager]);
 
     async function handleLogin() {
         if (submitting.current) {
@@ -46,7 +46,7 @@ export default function Login() {
         submitting.current = true;
         setIsSubmitting(true);
         try {
-            const result = await authUtils.login({ username, password });
+            const result = await authManager.login({ username, password });
             const details = result.success ? undefined : result.details;
             if (result.success) {
                 setCanOpenFiles(true);

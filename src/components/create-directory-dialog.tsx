@@ -27,7 +27,7 @@ export default function CreateDirectoryDialog(props: CreateDirectoryDialogProps)
         setIsSubmitting(true);
         try {
             if (storage === "ftp") {
-                const result = await executeApiRequest((apiUtils) => apiUtils.createDirectory({ name, dir }), {
+                const result = await executeApiRequest((apiClient) => apiClient.createDirectory({ name, dir }), {
                     isBackground: true
                 });
                 if (!result.success) {

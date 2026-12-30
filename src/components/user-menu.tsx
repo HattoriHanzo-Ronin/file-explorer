@@ -27,7 +27,7 @@ export default function UserMenu(props: UserMenuProps) {
     const { onClose, onLogout, visible } = props;
     const { theme } = useTheme();
     const { setUser, user } = useAppContext();
-    const { authUtils, executeApiRequest } = useOperationContext();
+    const { authManager, executeApiRequest } = useOperationContext();
     const [dialog, setDialog] = React.useState<"username" | "password" | null>(null);
     const [username, setUsername] = React.useState<string>("");
     const [currentPassword, setCurrentPassword] = React.useState<string>("");
@@ -53,12 +53,12 @@ export default function UserMenu(props: UserMenuProps) {
     async function logout() {
         onClose();
         onLogout();
-        await authUtils.logout();
+        await authManager.logout();
     }
 
     async function saveUsername() {
         const result = await executeApiRequest(
-            (apiUtils) => apiUtils.updateUsername({ id: user?.id ?? "", username }),
+            (apiClient) => apiClient.updateUsername({ id: user?.id ?? "", username }),
             { showError: false }
         );
         if (result.success) {
@@ -77,13 +77,13 @@ export default function UserMenu(props: UserMenuProps) {
 
     async function savePassword() {
         const result = await executeApiRequest(
-            (apiUtils) => apiUtils.updatePassword({ currentPassword, newPassword }),
+            (apiClient) => apiClient.updatePassword({ currentPassword, newPassword }),
             { showError: false }
         );
         if (result.success) {
             closeDialog();
             onLogout();
-            await authUtils.logout();
+            await authManager.logout();
             return;
         }
 

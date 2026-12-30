@@ -95,8 +95,8 @@ export const RenameMenu = (props: RenameMenuProps) => {
 
         const dir = ftpDir.current;
         const result = await executeApiRequest(
-            (apiUtils) => {
-                return apiUtils.renameEntry({
+            (apiClient) => {
+                return apiClient.renameEntry({
                     dir,
                     entry: { name: entry.path, type: entry.type },
                     newName: name
@@ -226,7 +226,7 @@ export default function OverflowMenu(props: OverflowMenuProps) {
     const dialogId = useRef<number>(0);
     const { theme } = useTheme();
     const navigation = useNavigation<DrawerNavigation>();
-    const { authUtils, executeApiRequest, executeLocalRequest, sharing } = useOperationContext();
+    const { authManager, executeApiRequest, executeLocalRequest, sharing } = useOperationContext();
     const {
         activeStorageRoot,
         ftpDirectory,
@@ -250,7 +250,7 @@ export default function OverflowMenu(props: OverflowMenuProps) {
 
     async function openUploadDestination() {
         setVisible(false);
-        if (!isAuthenticated && !(await authUtils.restoreSession())) {
+        if (!isAuthenticated && !(await authManager.restoreSession())) {
             UiUtils.showNotice(UPLOAD_LOGIN_REQUIRED_MESSAGE);
             setPendingLocalUpload(true);
             navigation.navigate("ftp", { screen: "login" });
@@ -282,7 +282,7 @@ export default function OverflowMenu(props: OverflowMenuProps) {
     async function removeRemoteEntries() {
         const remoteDir = ftpDirectory.dir;
         const entries = modifyFtpFile.map(({ path, type }) => ({ name: path, type }));
-        const result = await executeApiRequest((apiUtils) => apiUtils.deleteEntries({ dir: remoteDir, entries }), {
+        const result = await executeApiRequest((apiClient) => apiClient.deleteEntries({ dir: remoteDir, entries }), {
             isBackground: true,
             showError: true
         });

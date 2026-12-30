@@ -64,8 +64,8 @@ function useContentThumbnail(content: FileContent, storage: "local" | "ftp", fil
 
         let invalidToken = false;
         const result = await executeApiRequest(
-            async (apiUtils) => {
-                const response = await apiUtils.getThumbnail({ dir: remoteDir, name: content.name });
+            async (apiClient) => {
+                const response = await apiClient.getThumbnail({ dir: remoteDir, name: content.name });
                 if (!response.success && response.error.code === "INVALID_TOKEN") {
                     invalidToken = true;
                 }
@@ -94,7 +94,7 @@ function useContentThumbnail(content: FileContent, storage: "local" | "ftp", fil
 
         async function loadFtpThumbnail() {
             const result = await executeApiRequest(
-                (apiUtils) => apiUtils.getThumbnail({ dir: remoteDir, name: content.name }),
+                (apiClient) => apiClient.getThumbnail({ dir: remoteDir, name: content.name }),
                 { isBackground: true }
             );
             if (cancelled) {
