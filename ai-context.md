@@ -91,17 +91,20 @@
 
 ## JSDoc and documentation
 
-* Document base types such as `ApiResponse` and `ApiErrorResponse`, interfaces reused throughout the application, and types whose purpose is not obvious
-* Do not document CRUD DTOs, such as `LoginRequest`, `UserResponse`, or `UpdateDeviceRequest`, nor interfaces whose name clearly explains their role
+* Document base types such as `ApiResponse` and `ApiErrorResponse`, and shared data types whose purpose is not obvious
+* Do not document CRUD DTOs, such as `LoginRequest`, `UserResponse`, or `UpdateDeviceRequest`
+* Behavior interfaces implemented by classes always require a declaration header, even when their name explains their purpose
+* Data types and interfaces, including DTOs, component props, context values, configuration, state, and dependencies, do not require class-style headers or `@author`; add brief documentation only when their purpose needs explanation or a base type is explicitly required to be documented
 * Do not document `params` as an intermediate object; document `params.id`, `params.data`, and other properties directly
 * Before documenting a parameter, check its contract and existing types; do not infer or redefine the contract from local use
 * Do not add `@returns` when a function does not explicitly return anything
 * Do not add JSDoc to React components
 * Maintain documentation consistency throughout the project
 
-### Classes
+### Classes and interfaces
 
 * All public classes must be documented with a brief, direct description without a trailing period
+* Behavior interfaces implemented by classes must use the same multiline declaration header as classes, with a brief responsibility description and `@author`; keep method contract documentation on the interface
 
 ```js
 /**
@@ -111,9 +114,14 @@
  */
 ```
 
+### Implementation classes
+
+* Keep TSDoc only on the class declaration in concrete implementations. Place public contract TSDoc on the interface or abstract declaration, including when a static class satisfies the contract structurally
+
 ### Public methods
 
-* Document public methods with short descriptions focused on their responsibility
+* Document public methods at their contract declaration, or on the class method when it defines its own contract outside a concrete implementation
+* Descriptions must be short and focused on the method's responsibility
 * Use `Returns`, `Creates`, `Updates`, `Deletes`, or `Inserts` as appropriate, without overexplaining internal behavior
 
 ```js
@@ -127,7 +135,7 @@
 
 ### Private methods
 
-* Document private methods only when their name does not explain the behavior, they contain relevant logic, perform complex transformations, or are not immediately obvious
+* Outside concrete implementations, document private methods only when their name does not explain the behavior, they contain relevant logic, perform complex transformations, or are not immediately obvious
 * Do not document obvious private helpers
 
 ## Logging
