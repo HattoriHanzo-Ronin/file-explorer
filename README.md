@@ -127,7 +127,7 @@ flowchart TD
 
 `LocalFileManager` and `RemoteFileManager` receive native operation contracts through their constructors. Android performs directory listing, local operations and upload preparation with its own filesystem APIs; TypeScript receives typed directory entries and operation results.
 
-`NativeLocalFileOperation` exposes removable storage roots through the operation context. The concrete adapters for roots, operations, storage and permissions are created outside the managers, which keeps platform details replaceable and prevents managers from constructing their own dependencies.
+`NativeLocalFileOperation` returns the internal storage root through `getInternalRoot()` and provides removable storage updates to the operation context. Native bridge shapes and adapter configuration live in `src/types`; managers depend on the behavior interfaces in `src/utils`. The concrete adapters for roots, operations, storage and permissions are created outside the managers, which keeps platform details replaceable and prevents managers from constructing their own dependencies.
 
 Android updates its media index after local changes and downloads, including reconciliation after interrupted operations. Indexing runs independently of the operation result. Local file operations commit before updating the thumbnail cache, so cache failures leave the committed result intact.
 
