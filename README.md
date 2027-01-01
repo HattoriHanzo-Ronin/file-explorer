@@ -161,7 +161,7 @@ The access token and refresh token are also stored through the generic `Storage`
 
 ## Technical stack
 
-- React Native 0.88.1 and React 19
+- React Native 0.89.1 and React 19.3.1
 - TypeScript
 - React Navigation
 - Axios
@@ -170,15 +170,17 @@ The access token and refresh token are also stored through the generic `Storage`
 - pnpm
 - Native Android modules for file operations, storage discovery, SQLite persistence and thumbnails
 
+React Native and its companion tooling are aligned at 0.89.1. Babel 7, ESLint 9 and TypeScript 6 remain on their supported major versions. Android uses Kotlin 2.3.21 and Gradle 9.4.1, matching the React Native template. Both compile and target SDK versions are set to API 37.
+
 ## Installation
 
 ### Prerequisites
 
 - Node.js 22.13+, 24.3+ or 26+
-- pnpm 12.23.0
+- pnpm 12.31.0
 - JDK 17
 - Android SDK Platform 37.0 and Build Tools 37.0.0
-- Android NDK 27.1.12297006
+- Android NDK 28.2.13676358
 - Android emulator or physical device
 - Compatible backend API reachable from the device
 
@@ -209,6 +211,7 @@ pnpm android
 ## Quality checks
 
 ```bash
+pnpm audit
 pnpm lint
 pnpm format:check
 pnpm exec tsc --noEmit
