@@ -1,5 +1,5 @@
 import { DATABASE_KEYS } from "../../../../src/constants/database";
-import type { Database } from "../../../../src/utils/database/database";
+import type Database from "../../../../src/utils/database/database";
 import DatabaseStorage from "../../../../src/utils/storage/impl/database-storage";
 
 describe("DatabaseStorage", () => {
