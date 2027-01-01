@@ -1,6 +1,6 @@
 import type { UiPreference } from "../../../types/storage";
-import type { Database } from "../../database/database";
-import type { Storage } from "../storage";
+import type Database from "../../database/database";
+import type Storage from "../storage";
 import type { StorageSetParams } from "../../../types/storage";
 
 /**
@@ -16,12 +16,6 @@ export default class DatabaseStorage implements Storage {
         this.database = database;
     }
 
-    /**
-     * Stores a value
-     *
-     * @param params.key Storage key
-     * @param params.payload Value to store
-     */
     async set<T>(params: StorageSetParams<T>) {
         const { key, payload } = params;
         const value = JSON.stringify(payload);
@@ -31,12 +25,6 @@ export default class DatabaseStorage implements Storage {
         }
     }
 
-    /**
-     * Returns a stored value
-     *
-     * @param key Storage key
-     * @returns Stored value or null
-     */
     async get<T>(key: string) {
         const preference = await this.database.getById<UiPreference>({
             table: DatabaseStorage.TABLE,
@@ -46,11 +34,6 @@ export default class DatabaseStorage implements Storage {
         return preference === null ? null : (JSON.parse(preference.value) as T);
     }
 
-    /**
-     * Deletes a stored value
-     *
-     * @param key Storage key
-     */
     async delete(key: string) {
         await this.database.delete({ table: DatabaseStorage.TABLE, where: { key } });
     }

@@ -38,7 +38,6 @@ class OkHttpRemoteTransferClient : RemoteTransferClient {
         return client.newCall(request)
     }
 
-    /** Receives early HTTP errors while the multipart body is still being written */
     private fun receiveUploadResponse(chain: Interceptor.Chain): Response {
         val request = chain.request()
         val body = request.body

@@ -1,5 +1,5 @@
 import type RemoteFileManager from "../../utils/operations/remote-file-manager";
-import type { Storage } from "../../utils/storage/storage";
+import type Storage from "../../utils/storage/storage";
 
 /** Dependencies supplied to an API client implementation */
 export default interface ApiClientDependencies<HttpClient> {

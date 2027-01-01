@@ -28,12 +28,6 @@ export default class TokenAuthManager implements AuthManager {
         this.dependencies = dependencies;
     }
 
-    /**
-     * Authenticates a user with credentials
-     *
-     * @param credentials Login credentials
-     * @returns Login outcome and any field validation errors
-     */
     async login(credentials: LoginRequest) {
         if (this.restoreSessionRequest) {
             await this.restoreSessionRequest;
@@ -53,23 +47,11 @@ export default class TokenAuthManager implements AuthManager {
         return outcome;
     }
 
-    /**
-     * Restores the current authentication session
-     *
-     * @param requestRevision Revision used by the failed request
-     * @returns Whether the session was restored
-     */
     async restoreSession(requestRevision?: number) {
         const { success } = await this.restoreSessionResult(requestRevision);
         return success;
     }
 
-    /**
-     * Restores the session and preserves any refresh error
-     *
-     * @param requestRevision Revision used by the failed request
-     * @returns Session restoration result
-     */
     async restoreSessionResult(requestRevision?: number) {
         if (requestRevision !== undefined && requestRevision !== this.sessionRevision) {
             const result: SessionRestoreResult = { success: this.sessionActive };
@@ -85,23 +67,14 @@ export default class TokenAuthManager implements AuthManager {
         return this.restoreSessionRequest;
     }
 
-    /**
-     * Closes the current authentication session
-     */
     async logout() {
         await this.logoutSession(true);
     }
 
-    /** Returns the current authentication revision */
     getRevision() {
         return this.sessionRevision;
     }
 
-    /**
-     * Retries logout once after renewing an expired access token
-     *
-     * @param canRetry Whether token renewal and another logout attempt are allowed
-     */
     private async logoutSession(canRetry: boolean): Promise<void> {
         const { storage, apiClient } = this.dependencies;
         const refreshToken = await storage.get<RefreshTokenRequest>(STORAGE_KEYS.refreshToken);
@@ -146,12 +119,6 @@ export default class TokenAuthManager implements AuthManager {
         return result.success ? { success: true } : result;
     }
 
-    /**
-     * Authenticates using an API request
-     *
-     * @param request Authentication request
-     * @returns Authentication response
-     */
     private async authenticate(
         request: () => Promise<ApiResponse<LoginResponse>>
     ): Promise<ApiResponse<LoginResponse>> {

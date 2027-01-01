@@ -17,9 +17,9 @@ import type {
     RemoteDirectoryOperationResult,
     RemoteMoveOperationResult
 } from "../../types/file-operations";
-import type { RemoteFileOperation } from "../files/remote-file-operation";
-import type { Permission } from "../permissions/permission";
-import type { Storage } from "../storage/storage";
+import type RemoteFileOperation from "../files/remote-file-operation";
+import type Permission from "../permissions/permission";
+import type Storage from "../storage/storage";
 
 /**
  * Coordinates native background remote file operations
@@ -137,7 +137,13 @@ export default class RemoteFileManager {
         }
     }
 
-    /** Creates a remote directory */
+    /**
+     * Creates a remote directory
+     *
+     * @param request.dir Parent remote directory
+     * @param request.name Directory name
+     * @returns Updated remote directory response
+     */
     async createDirectory(request: CreateDirectoryRequest): Promise<ApiResponse<RemoteDirectoryOperationResult>> {
         const accessToken = await this.prepareOperation();
         if (!accessToken.success) {
@@ -159,7 +165,14 @@ export default class RemoteFileManager {
         }
     }
 
-    /** Renames a remote entry */
+    /**
+     * Renames a remote entry
+     *
+     * @param request.dir Remote directory
+     * @param request.entry Entry to rename
+     * @param request.newName New name
+     * @returns Updated remote directory response
+     */
     async rename(request: RenameEntryRequest): Promise<ApiResponse<RemoteDirectoryOperationResult>> {
         const accessToken = await this.prepareOperation();
         if (!accessToken.success) {

@@ -47,3 +47,12 @@ export interface DatabaseGetByIdParams {
     id: DatabaseValue;
     column?: string;
 }
+
+export interface NativeDatabaseModule {
+    insert(table: string, values: DatabaseRow): Promise<number>;
+    update(table: string, values: DatabaseRow, where: DatabaseRow): Promise<number>;
+    delete(table: string, where: DatabaseRow): Promise<number>;
+    query(table: string, options: DatabaseQuery | null): Promise<DatabaseRow[]>;
+    getById(table: string, id: { value: DatabaseValue }, column: string): Promise<DatabaseRow | null>;
+    executeTransaction(operations: DatabaseMutation[]): Promise<void>;
+}

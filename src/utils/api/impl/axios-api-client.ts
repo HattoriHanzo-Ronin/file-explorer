@@ -51,16 +51,10 @@ export default class AxiosApiClient implements ApiClient {
         this.dependencies = dependencies;
     }
 
-    /**
-     * Restores persisted transfer state
-     */
     async restoreOperations() {
         await this.dependencies.remoteFileManager.restore();
     }
 
-    /**
-     * Creates or renews the socket session
-     */
     async refreshSocketSession() {
         this.isSocketSessionSuspended = false;
         if (this.socketSessionRequest) {
@@ -73,9 +67,6 @@ export default class AxiosApiClient implements ApiClient {
         return this.socketSessionRequest;
     }
 
-    /**
-     * Closes the current socket session
-     */
     async closeSocketSession() {
         const session = this.socketSession;
         this.suspendSocketSession();
@@ -89,43 +80,31 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /** Clears the local socket state */
     clearSocketSession() {
         this.suspendSocketSession();
         this.socketSession = null;
     }
 
-    /** Suspends the socket session */
     suspendSocketSession() {
         this.isSocketSessionSuspended = true;
         this.socketGeneration++;
         this.closeSocket();
     }
 
-    /** Adds an FTP change listener */
     addFtpChangeListener(listener: (notification: SocketNotification) => void) {
         this.ftpChangeListeners.add(listener);
         return () => this.ftpChangeListeners.delete(listener);
     }
 
-    /** Adds a socket reconnection listener */
     addSocketReconnectListener(listener: () => void) {
         this.socketReconnectListeners.add(listener);
         return () => this.socketReconnectListeners.delete(listener);
     }
 
-    /** Clears completed remote operations */
     clearSettledOperations() {
         this.dependencies.remoteFileManager.clearSettled();
     }
 
-    /**
-     * Uploads local entries to a remote directory
-     *
-     * @param params.items Local entries
-     * @param params.remoteDir Remote directory
-     * @returns Updated remote directory
-     */
     async upload(params: UploadOperationRequest) {
         return this.executeRequest(async () => {
             const result = await this.dependencies.remoteFileManager.upload(params);
@@ -137,15 +116,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Downloads remote entries to a local directory
-     *
-     * @param params.items Remote entries
-     * @param params.remoteDir Remote directory
-     * @param params.localRoot Local storage root
-     * @param params.localDir Local directory
-     * @returns Download response
-     */
     download(params: DownloadOperationRequest) {
         return this.executeRequest(async () => {
             const result = await this.dependencies.remoteFileManager.download(params);
@@ -157,13 +127,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns the login result
-     *
-     * @param request.username Username
-     * @param request.password Password
-     * @returns Login response
-     */
     async login(request: LoginRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<LoginResponse>(this.buildUrl("auth"), request, {
@@ -173,12 +136,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns refreshed authentication tokens
-     *
-     * @param request.refreshToken Refresh token
-     * @returns Refresh token response
-     */
     async refreshToken(request: RefreshTokenRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.post<RefreshTokenResponse>(
@@ -192,25 +149,12 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Closes the current session
-     *
-     * @param request.refreshToken Refresh token
-     * @returns Logout response
-     */
     async logout(request: LogoutRequest) {
         return this.executeRequest(async () => {
             await this.dependencies.httpClient.delete<void>(this.buildUrl("auth"), { data: request });
         });
     }
 
-    /**
-     * Updates the current username
-     *
-     * @param request.id User identifier
-     * @param request.username New username
-     * @returns Updated username
-     */
     async updateUsername(request: UpdateUsernameRequest) {
         return this.executeRequest(async () => {
             const { data } = await this.dependencies.httpClient.put<UpdateUsernameResponse>(this.buildUrl("users"), {
@@ -221,25 +165,12 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Updates the current password
-     *
-     * @param request.currentPassword Current password
-     * @param request.newPassword New password
-     * @returns Update response
-     */
     async updatePassword(request: UpdatePasswordRequest) {
         return this.executeRequest(async () => {
             await this.dependencies.httpClient.patch<void>(this.buildUrl("users/password"), request);
         });
     }
 
-    /**
-     * Returns the entries in a remote directory
-     *
-     * @param dir Remote directory
-     * @returns Directory entries
-     */
     async getDirectory(dir?: string) {
         return this.executeRequest(async () => {
             const { data, headers } = await this.dependencies.httpClient.get<FtpEntry[]>(this.buildUrl("ftp"), {
@@ -249,13 +180,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns the current FTP thumbnail status
-     *
-     * @param request.dir Remote directory
-     * @param request.name File name
-     * @returns Thumbnail status
-     */
     async getThumbnailStatus(request: ThumbnailRequest) {
         return this.executeRequest<ThumbnailStatus>(async () => {
             const { dir, name } = request;
@@ -281,13 +205,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Returns the current FTP thumbnail state and authenticated image source
-     *
-     * @param request.dir Remote directory
-     * @param request.name File name
-     * @returns Thumbnail response
-     */
     async getThumbnail(request: ThumbnailRequest) {
         const result = await this.getThumbnailStatus(request);
         if (!result.success) {
@@ -315,13 +232,6 @@ export default class AxiosApiClient implements ApiClient {
         return response;
     }
 
-    /**
-     * Creates a remote directory
-     *
-     * @param request.dir Remote directory
-     * @param request.name Directory name
-     * @returns Updated directory entries
-     */
     async createDirectory(request: CreateDirectoryRequest) {
         return this.executeRequest(async () => {
             const result = await this.dependencies.remoteFileManager.createDirectory(request);
@@ -333,14 +243,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Moves remote entries
-     *
-     * @param request.dir Source directory
-     * @param request.entries Entries to move
-     * @param request.destination Destination directory
-     * @returns Updated origin and destination directories
-     */
     async moveEntries(request: MoveEntriesRequest) {
         if (this.normalizeDir(request.dir) === this.normalizeDir(request.destination)) {
             const response: ApiResponse<MoveEntriesResponse> = {
@@ -360,14 +262,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Copies remote entries
-     *
-     * @param request.dir Source directory
-     * @param request.entries Entries to copy
-     * @param request.destination Destination directory
-     * @returns Updated destination directory
-     */
     async copyEntries(request: CopyEntriesRequest) {
         return this.executeRequest(async () => {
             const result = await this.dependencies.remoteFileManager.copy(request);
@@ -379,14 +273,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Renames a remote entry
-     *
-     * @param request.dir Remote directory
-     * @param request.entry Entry to rename
-     * @param request.newName New name
-     * @returns Updated directory entries
-     */
     async renameEntry(request: RenameEntryRequest) {
         return this.executeRequest(async () => {
             const result = await this.dependencies.remoteFileManager.rename(request);
@@ -398,13 +284,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Deletes remote entries
-     *
-     * @param request.dir Remote directory
-     * @param request.entries Entries to delete
-     * @returns Updated directory
-     */
     async deleteEntries(request: DeleteEntriesRequest) {
         return this.executeRequest(async () => {
             const result = await this.dependencies.remoteFileManager.delete(request);
@@ -416,11 +295,6 @@ export default class AxiosApiClient implements ApiClient {
         });
     }
 
-    /**
-     * Updates the access token interceptor for this HTTP client
-     *
-     * @param accessToken Access token or null when clearing the session
-     */
     setAccessToken(accessToken: string | null) {
         const { httpClient } = this.dependencies;
         if (this.authInterceptorId !== null) {
@@ -440,7 +314,6 @@ export default class AxiosApiClient implements ApiClient {
         return `${this.dependencies.apiUrl}/${entity}`;
     }
 
-    /** Recreates missing sessions and waits for the socket connection */
     private async executeSocketSessionRefresh(): Promise<ApiResponse<void>> {
         const { httpClient } = this.dependencies;
         const currentSession = this.socketSession;
@@ -469,7 +342,6 @@ export default class AxiosApiClient implements ApiClient {
         return this.executeRequest(() => this.openSocket());
     }
 
-    /** Opens a single connection and discards work superseded by suspension */
     private async openSocket(): Promise<void> {
         if (this.isSocketSessionSuspended) {
             return;
@@ -617,12 +489,6 @@ export default class AxiosApiClient implements ApiClient {
         return dir?.trim() ? dir : undefined;
     }
 
-    /**
-     * Returns a normalized API response
-     *
-     * @param callback API request
-     * @returns Normalized API response
-     */
     private async executeRequest<T>(callback: () => Promise<T>): Promise<ApiResponse<T>> {
         try {
             return { success: true, data: await callback() };

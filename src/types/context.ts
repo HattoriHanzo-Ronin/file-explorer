@@ -10,9 +10,9 @@ import type { SharedFile } from "./sharing";
 import type { SocketNotification } from "./socket-session";
 import type { ThemeColors, ThemeMode } from "../styles/style";
 import type AuthManager from "../utils/auth/auth-manager";
-import type { Permission } from "../utils/permissions/permission";
-import type { ThumbnailGenerator } from "../utils/thumbnails/thumbnail-generator";
-import type { Sharing } from "../utils/sharing/sharing";
+import type Permission from "../utils/permissions/permission";
+import type ThumbnailGenerator from "../utils/thumbnails/thumbnail-generator";
+import type Sharing from "../utils/sharing/sharing";
 
 export interface ThemeContextValue {
     mode: ThemeMode;

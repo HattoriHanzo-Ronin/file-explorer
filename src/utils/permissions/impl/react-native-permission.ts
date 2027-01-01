@@ -1,10 +1,6 @@
 import { NativeModules, PermissionsAndroid, Platform } from "react-native";
-import type { Permission } from "../permission";
-
-interface StoragePermissionModule {
-    isExternalStorageManager(): Promise<boolean>;
-    openAllFilesAccess(): void;
-}
+import type Permission from "../permission";
+import type StoragePermissionModule from "../../../types/permissions";
 
 /**
  * Provides permissions through React Native
@@ -14,12 +10,7 @@ interface StoragePermissionModule {
 export default class ReactNativePermission implements Permission {
     private readonly storagePermission = NativeModules.StoragePermission as StoragePermissionModule;
 
-    /**
-     * Ensures access to shared storage
-     *
-     * @returns Whether access is available
-     */
-    async ensureStoragePermission(): Promise<boolean> {
+    async ensureStoragePermission() {
         const granted = await this.storagePermission.isExternalStorageManager();
         if (granted) {
             return true;
@@ -29,12 +20,7 @@ export default class ReactNativePermission implements Permission {
         return false;
     }
 
-    /**
-     * Ensures permission to display notifications
-     *
-     * @returns Whether notifications are available
-     */
-    async ensureNotificationPermission(): Promise<boolean> {
+    async ensureNotificationPermission() {
         if (Platform.OS !== "android" || Platform.Version < 33) {
             return true;
         }
