@@ -83,7 +83,7 @@ describe("OperationProvider socket lifecycle", () => {
         });
         jest.mocked(NativeLocalFileOperation).mockImplementation(() => {
             return {
-                internalRoot: ROOT,
+                getInternalRoot: () => ROOT,
                 getExternalRoots: async () => [],
                 addStorageRootsChangeListener: () => jest.fn(),
                 addChangeListener: () => jest.fn()
