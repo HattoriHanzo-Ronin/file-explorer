@@ -2,7 +2,11 @@ package com.hhrcore.fileexplorer.thumbnail.cache
 
 import java.io.File
 
-/** Stores and maintains thumbnails for local files */
+/**
+ * Stores and maintains thumbnails for local files
+ *
+ * @author HattoriHanzo-Ronin
+ */
 interface ThumbnailCache {
     /**
      * Returns a cached thumbnail for a source file

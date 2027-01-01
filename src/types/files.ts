@@ -105,3 +105,17 @@ export interface FileOperationNameParams {
     field: string;
     currentName?: string;
 }
+
+/** Native file metadata with a numeric modification timestamp */
+export interface NativeFileSystemEntry {
+    readonly name: string;
+    readonly path: string;
+    readonly size: number;
+    readonly mtime: number;
+    readonly isDirectory: boolean;
+}
+
+export interface NativeStorageVolumeModule {
+    readonly internalRootPath: string;
+    getExternalRoots(externalStorageName: string): Promise<StorageRoot[]>;
+}

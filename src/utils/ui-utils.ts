@@ -12,7 +12,12 @@ import { FILE_OPERATION_COMPLETED_MESSAGES, FILE_OPERATION_NOTIFICATION_TEXTS } 
 export default class UiUtils {
     private static MESSAGE_LISTENER: ((message: MessageParams) => void) | null = null;
 
-    /** Registers the listener for application messages */
+    /**
+     * Registers the listener for application messages
+     *
+     * @param listener Application message listener
+     * @returns Listener cleanup
+     */
     static addMessageListener(listener: (message: MessageParams) => void): () => void {
         UiUtils.MESSAGE_LISTENER = listener;
         return () => {
@@ -22,7 +27,11 @@ export default class UiUtils {
         };
     }
 
-    /** Returns a listener for foreground operation messages */
+    /**
+     * Returns a listener for foreground operation messages
+     *
+     * @returns File operation change listener
+     */
     static createFileOperationMessageListener(): (operation: FileOperationSnapshot) => void {
         const operations = new Map<string, { revision: number; started: boolean; finished: boolean }>();
         return ({ error, id, operation, revision, status }) => {
@@ -70,14 +79,25 @@ export default class UiUtils {
         }
     }
 
-    /** Displays a short informational notice while the app is active */
+    /**
+     * Displays a short informational notice while the app is active
+     *
+     * @param message Notice text
+     */
     static showNotice(message: string): void {
         if (AppState.currentState === "active") {
             ToastAndroid.show(message, ToastAndroid.SHORT);
         }
     }
 
-    /** Formats a message and its details as separate sentences */
+    /**
+     * Formats a message and its details as punctuated lines
+     *
+     * @param params.message Message
+     * @param params.code Error code, when present
+     * @param params.details Additional error details
+     * @returns Message and details separated by line breaks
+     */
     static formatMessage(params: MessageParams): string {
         const { message, details = [] } = params;
         return [message, ...details.map(({ message: detail }) => detail)]

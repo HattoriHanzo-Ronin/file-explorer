@@ -8,8 +8,12 @@ import type {
     DatabaseUpdateParams
 } from "../../types/database";
 
-/** Persistent local database contract */
-export interface Database {
+/**
+ * Persistent local database contract
+ *
+ * @author HattoriHanzo-Ronin
+ */
+export default interface Database {
     /**
      * Inserts a row
      *
@@ -61,7 +65,6 @@ export interface Database {
      * Executes mutations atomically
      *
      * @param operations Database mutations
-     * @returns Transaction completion
      */
     executeTransaction(operations: DatabaseMutation[]): Promise<void>;
 }

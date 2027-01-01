@@ -3,7 +3,7 @@ import type {
     FILE_OPERATION_NOTIFICATION_TEXTS
 } from "../constants/file-operations";
 import type { FtpEntry, FtpEntryType } from "./ftp";
-import type { EntryType, LocalModifyElement } from "./files";
+import type { EntryType, LocalModifyElement, NativeFileSystemEntry } from "./files";
 import type { ApiError } from "./api-error";
 
 export type FileOperationType = keyof typeof FILE_OPERATION_COMPLETED_MESSAGES;
@@ -131,4 +131,31 @@ export interface NativeLocalRenameRequest {
     notificationTexts: FileOperationNotificationTexts;
     source: string;
     name: string;
+}
+
+export interface NativeLocalFileOperationModule {
+    readDir(path: string): Promise<NativeFileSystemEntry[]>;
+    tryLocalMkdir(destination: string, name: string): Promise<boolean>;
+    tryLocalRename(source: string, name: string): Promise<boolean>;
+    startLocalMkdir(request: NativeLocalMkdirRequest): Promise<string>;
+    startLocalRename(request: NativeLocalRenameRequest): Promise<string>;
+    startLocalCopy(request: NativeLocalCopyMoveRequest): Promise<string>;
+    startLocalMove(request: NativeLocalCopyMoveRequest): Promise<string>;
+    startLocalDelete(request: NativeLocalDeleteRequest): Promise<string>;
+    startLocalExtract(request: NativeLocalExtractRequest): Promise<string>;
+    cancel(id: string): void;
+    listOperations(): Promise<string>;
+}
+
+export interface NativeRemoteFileOperationModule {
+    startUpload(request: NativeUploadRequest): Promise<string>;
+    startDownload(request: NativeDownloadRequest): Promise<string>;
+    startRemoteDelete(request: NativeRemoteDeleteRequest): Promise<string>;
+    startRemoteMkdir(request: NativeRemoteMkdirRequest): Promise<string>;
+    startRemoteRename(request: NativeRemoteRenameRequest): Promise<string>;
+    startRemoteMove(request: NativeRemoteMoveRequest): Promise<string>;
+    startRemoteCopy(request: NativeRemoteCopyRequest): Promise<string>;
+    cancel(id: string): void;
+    listOperations(): Promise<string>;
+    clearSettled(): void;
 }

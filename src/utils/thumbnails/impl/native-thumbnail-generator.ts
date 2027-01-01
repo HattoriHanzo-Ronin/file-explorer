@@ -1,10 +1,6 @@
 import { NativeModules } from "react-native";
-import type { ThumbnailGenerator } from "../thumbnail-generator";
-
-interface NativeThumbnailModule {
-    configure(idleTimeoutMs: number): void;
-    generate(path: string): Promise<string | null>;
-}
+import type ThumbnailGenerator from "../thumbnail-generator";
+import type { NativeThumbnailModule, ThumbnailGeneratorOptions } from "../../../types/thumbnails";
 
 /**
  * Generates local thumbnails through the native platform
@@ -14,18 +10,12 @@ interface NativeThumbnailModule {
 export default class NativeThumbnailGenerator implements ThumbnailGenerator {
     private readonly thumbnailModule: NativeThumbnailModule;
 
-    constructor(options: { idleTimeoutMs: number }) {
+    constructor(options: ThumbnailGeneratorOptions) {
         this.thumbnailModule = NativeModules.ThumbnailGenerator as NativeThumbnailModule;
         this.thumbnailModule.configure(options.idleTimeoutMs);
     }
 
-    /**
-     * Returns a cached thumbnail for a local image or video
-     *
-     * @param path Local file path
-     * @returns Thumbnail URI or null when the file is unsupported
-     */
-    async generate(path: string): Promise<string | null> {
+    async generate(path: string) {
         return this.thumbnailModule.generate(path);
     }
 }

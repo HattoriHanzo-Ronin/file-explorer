@@ -173,7 +173,7 @@ export default function OperationProvider(props: PropsWithChildren) {
     }, []);
 
     useEffect(() => {
-        const { internalRoot } = localFileOperation;
+        const internalRoot = localFileOperation.getInternalRoot();
         setInternalRoot(internalRoot);
         setActiveStorageRoot(internalRoot);
         setLastLocalRootId(internalRoot.id);
@@ -215,12 +215,12 @@ export default function OperationProvider(props: PropsWithChildren) {
     useEffect(() => {
         const { id: activeRootId, type: activeRootType } = activeStorageRoot;
         if (activeRootType === "REMOVABLE" && !externalRoots.some(({ id }) => id === activeRootId)) {
-            const { internalRoot } = localFileOperation;
+            const internalRoot = localFileOperation.getInternalRoot();
             setActiveStorageRoot(internalRoot);
             setLocalDirectory({ rootPath: internalRoot.path, dir: " ", content: [] });
         }
 
-        const rootPaths = [localFileOperation.internalRoot.path, ...externalRoots.map(({ path }) => path)];
+        const rootPaths = [localFileOperation.getInternalRoot().path, ...externalRoots.map(({ path }) => path)];
         setModifyLocalFile((items) => {
             return items.filter(({ path: itemPath }) => rootPaths.some((path) => itemPath.startsWith(`${path}/`)));
         });

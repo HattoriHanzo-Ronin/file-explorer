@@ -5,3 +5,9 @@ export interface SharedFile {
     path: string | null;
     status: "PREPARING" | "READY" | "ERROR";
 }
+
+export interface NativeSharingModule {
+    share(paths: string[]): Promise<void>;
+    getReceivedFiles(): Promise<SharedFile[]>;
+    cleanupReceivedFiles(paths: string[]): Promise<void>;
+}

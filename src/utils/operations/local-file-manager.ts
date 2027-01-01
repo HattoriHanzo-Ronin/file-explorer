@@ -11,8 +11,8 @@ import type {
 import type { FileOperationSnapshot } from "../../types/file-operations";
 import type { LocalResponse } from "../../types/local-response";
 import type { FileSystemEntry } from "../../types/files";
-import type { LocalFileOperation } from "../files/local-file-operation";
-import type { Permission } from "../permissions/permission";
+import type LocalFileOperation from "../files/local-file-operation";
+import type Permission from "../permissions/permission";
 import FileUtils from "../file-utils";
 
 /**
@@ -275,7 +275,12 @@ export default class LocalFileManager {
         this.localFileOperation.cancel(id);
     }
 
-    /** Returns the current contents of the affected directories */
+    /**
+     * Returns the current contents of the affected directories
+     *
+     * @param paths Affected directory paths
+     * @returns Readable directories and their entries
+     */
     async getDirectoryUpdates(paths: string[]): Promise<LocalResponse<LocalDirectoryUpdate[]>> {
         const updates = await Promise.all(
             [...new Set(paths)].map(async (path) => {
